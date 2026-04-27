@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Learn Japanese Menu</title>
+    <style>
+        /* --- Global Styles --- */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f0f2f5; /* A light grey fallback background */
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            /* Added a subtle background image */
+            background-image: url('https://www.transparenttextures.com/patterns/asanoha.png');
+            background-repeat: repeat;
+        }
+
+        /* --- Menu & Header Styles --- */
+        .menu-container {
+            max-width: 800px; /* Constrains the width of your menu */
+            margin: 40px auto; /* Centers the menu container on the page */
+            padding: 30px 40px;
+            background-color: rgba(255, 255, 255, 0.95); /* Slightly transparent white card background */
+            border-radius: 16px; /* Rounded corners */
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1); /* A soft shadow */
+            backdrop-filter: blur(10px); /* Frosted glass effect for modern browsers */
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2.5rem;
+            color: #d9534f; /* A nice red-orange color */
+            margin-top: 0;
+            margin-bottom: 15px; /* Reduced margin to bring text closer */
+            font-weight: 700;
+        }
+
+        /* --- Recommendation Text Styling --- */
+        .recommendation {
+            text-align: center;
+            font-size: 1rem;
+            color: #555;
+            margin-bottom: 30px; /* Space before the buttons */
+            line-height: 1.5;
+            max-width: 90%;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        /* --- The Button Grid Layout --- */
+        .menu {
+            list-style-type: none; /* Removes the black bullet points */
+            padding: 0;
+            margin: 0;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); /* Responsive grid */
+            gap: 15px; /* Space between buttons */
+        }
+
+        /* --- Main Button Styling --- */
+        .menu-item {
+            display: block; /* Makes the entire link area clickable */
+            background: linear-gradient(145deg, #5bc0de, #428bca); /* A nice blue gradient */
+            color: #ffffff; /* White text */
+            text-decoration: none; /* Removes the default blue underline */
+            padding: 18px 20px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 1.1rem;
+            font-weight: 600;
+            transition: all 0.25s ease-in-out; /* Smooth transition for hover */
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        /* --- Hover Effect --- */
+        .menu-item:hover {
+            background: linear-gradient(145deg, #428bca, #3071a9); /* Darker gradient on hover */
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15); /* Adds a bigger shadow on hover */
+            transform: translateY(-4px) scale(1.02); /* Lifts the button slightly */
+        }
+        
+        /* --- Special Buttons Styling --- */
+        /* You can style specific buttons differently if you want */
+        .menu-item.special {
+            background: linear-gradient(145deg, #d9534f, #c9302c); /* Red gradient for special items */
+        }
+        
+        .menu-item.special:hover {
+             background: linear-gradient(145deg, #c9302c, #ac2925);
+        }
+
+        /* --- Footer --- */
+        footer {
+            text-align: center;
+            margin-top: auto; /* Pushes the footer to the bottom of the page */
+            padding: 20px;
+            color: #555;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Main Menu Wrapper -->
+    <header>
+        <div class="menu-container">
+            <h1>Learn Japanese</h1>
+            <p class="recommendation">First, go through the Hiragana & Katakana learner. Then, proceed with chapters 1 through 16, and refer to the Verb Conjugation table whenever needed.</p>
+            <nav>
+                <ul class="menu">
+                    <!-- 
+                        CRITICAL CHANGE: All "file:///..." paths are removed.
+                        These are now relative paths and will work perfectly on GitHub.
+                    -->
+                    <li><a href="Hiragana and Katakana.html" class="menu-item special">Hiragana & Katakana</a></li>
+                    <li><a href="verbconjugations.html" class="menu-item special">Verb Conjugations</a></li>
+                    
+                    <!-- Chapter links -->
+                    <li><a href="chapter1.html" class="menu-item">Chapter 1</a></li>
+                    <li><a href="chapter2.html" class="menu-item">Chapter 2</a></li>
+                    <li><a href="chapter3.html" class="menu-item">Chapter 3</a></li>
+                    <li><a href="chapter4.html" class="menu-item">Chapter 4</a></li>
+                    <li><a href="chapter5.html" class="menu-item">Chapter 5</a></li>
+                    <li><a href="chapter6.html" class="menu-item">Chapter 6</a></li>
+                    <li><a href="chapter7.html" class="menu-item">Chapter 7</a></li>
+                    <li><a href="chapter8.html" class="menu-item">Chapter 8</a></li>
+                    <li><a href="chapter9.html" class="menu-item">Chapter 9</a></li>
+                    <li><a href="chapter10.html" class="menu-item">Chapter 10</a></li>
+                    <li><a href="chapter11.html" class="menu-item">Chapter 11</a></li>
+                    <li><a href="chapter12.html" class="menu-item">Chapter 12</a></li>
+                    <li><a href="chapter13.html" class="menu-item">Chapter 13</a></li>
+                    <li><a href="chapter14.html" class="menu-item">Chapter 14</a></li>
+                    <li><a href="chapter15.html" class="menu-item">Chapter 15</a></li>
+                    <li><a href="chapter16.html" class="menu-item">Chapter 16</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <footer>
+        <p>Happy Learning! がんばって！</p>
+    </footer>
+
+    <!-- 
+        If you have a global app.js file, you can keep this. 
+        If not, you can remove this line.
+    -->
+    <script src="assets/js/app.js"></script>
+</body>
+</html>
+

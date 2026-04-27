@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<title>Japanese Verb Conjugator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root{
+    --bg:#0f172a; --surface:#0b1220; --card:#111827; --ink:#e5e7eb; --muted:#9aa5b1; --accent:#38bdf8;
+    --good:#10b981; --bad:#ef4444; --border:#1e293b; --dim:#6b7280;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif}
+  .wrap{max-width:1040px;margin:0 auto;padding:18px}
+  h1{font-size:22px;margin:6px 0 12px}
+  h2{font-size:18px;margin:10px 0 8px}
+  h3{font-size:16px;margin:8px 0}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px}
+  .hr{height:1px;background:var(--border);margin:14px 0}
+  
+  /* Table styles */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 12px; white-space: nowrap; }
+  .data-table th, .data-table td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+  .data-table th { background: var(--surface); font-weight: 600; position: sticky; top: 0; z-index: 1; }
+  .data-table tbody tr:nth-child(odd) { background: var(--card); }
+  .data-table tbody tr:hover { background-color: #1e293b; }
+  .data-table code { background: var(--surface); padding: 2px 5px; border-radius: 4px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Japanese Verb Conjugations</h1>
+
+  <section id="screenVerbs">
+    <div class="card" style="padding: 16px;">
+        <h3>Rules for Te-form (て形) and Ta-form (た形)</h3>
+        <div id="rulesTableContainer" style="overflow-x: auto;"></div>
+        <div class="hr"></div>
+        <h3>Verb Conjugation Table (動詞の活用表)</h3>
+        <div id="verbTableContainer" style="overflow-x: auto; max-height: 70vh;"></div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+/* ========= VERB DATA ========= */
+const teTaRulesData = [
+    { group: '<strong>う-verbs (Godan)</strong>', ending: '<code>-う</code>, <code>-つ</code>, <code>-る</code>', change: '<code>-って</code> / <code>-った</code>', example: '買う (kau)', te: '買って (katte)', ta: '買った (katta)' },
+    { group: '', ending: '', change: '', example: '待つ (matsu)', te: '待って (matte)', ta: '待った (matta)' },
+    { group: '', ending: '', change: '', example: '作る (tsukuru)', te: '作って (tsukutte)', ta: '作った (tsukutta)' },
+    { group: '<strong>う-verbs (Godan)</strong>', ending: '<code>-ぬ</code>, <code>-ぶ</code>, <code>-む</code>', change: '<code>-んで</code> / <code>-んだ</code>', example: '死ぬ (shinu)', te: '死んで (shinde)', ta: '死んだ (shinda)' },
+    { group: '', ending: '', change: '', example: '遊ぶ (asobu)', te: '遊んで (asonde)', ta: '遊んだ (asonda)' },
+    { group: '', ending: '', change: '', example: '読む (yomu)', te: '読んで (yonde)', ta: '読んだ (yonda)' },
+    { group: '<strong>う-verbs (Godan)</strong>', ending: '<code>-く</code>', change: '<code>-いて</code> / <code>-いた</code>', example: '書く (kaku)', te: '書いて (kaite)', ta: '書いた (kaita)' },
+    { group: '<strong>う-verbs (Godan)</strong>', ending: '<code>-ぐ</code>', change: '<code>-いで</code> / <code>-いだ</code>', example: '泳ぐ (oyogu)', te: '泳いで (oyoide)', ta: '泳いだ (oyoida)' },
+    { group: '<strong>う-verbs (Godan)</strong>', ending: '<code>-す</code>', change: '<code>-して</code> / <code>-した</code>', example: '話す (hanasu)', te: '話して (hanashite)', ta: '話した (hanashita)' },
+    { group: '<strong>Special Case</strong>', ending: '行く (iku)', change: '<code>-って</code> / <code>-った</code>', example: '行く (iku)', te: '行って (itte)', ta: '行った (itta)' },
+    { group: '<strong>る-verbs (Ichidan)</strong>', ending: '<code>-る</code> (preceded by い/え sound)', change: '<code>-て</code> / <code>-た</code>', example: '食べる (taberu)', te: '食べて (tabete)', ta: '食べた (tabeta)' },
+    { group: '', ending: '', change: '', example: '見る (miru)', te: '見て (mite)', ta: '見た (mita)' },
+    { group: '<strong>Irregular Verbs</strong>', ending: 'する (suru)', change: '<code>して</code> / <code>した</code>', example: 'する (suru)', te: 'して (shite)', ta: 'した (shita)' },
+    { group: '', ending: '来る (kuru)', change: '<code>きて</code> / <code>きた</code>', example: '来る (kuru)', te: '来て (kite)', ta: '来た (kita)' }
+];
+
+const verbData = [
+  { root: "だ", polite: "です", negRoot: "ではない", negPolite: "ではありません", pastRoot: "だった", pastNegRoot: "ではなかった", pastPolite: "でした", pastPoliteNeg: "ではありませんでした", lets: "でしょう", te: "で", meaning: "to be (copula)" },
+  { root: "ある", polite: "あります", negRoot: "ない", negPolite: "ありません", pastRoot: "あった", pastNegRoot: "なかった", pastPolite: "ありました", pastPoliteNeg: "ありませんでした", lets: "ありましょう", te: "あって", meaning: "to exist, have (inanimate)" },
+  { root: "食べる", polite: "食べます", negRoot: "食べない", negPolite: "食べません", pastRoot: "食べた", pastNegRoot: "食べなかった", pastPolite: "食べました", pastPoliteNeg: "食べませんでした", lets: "食べましょう", te: "食べて", meaning: "to eat" },
+  { root: "作る", polite: "作ります", negRoot: "作らない", negPolite: "作りません", pastRoot: "作った", pastNegRoot: "作らなかった", pastPolite: "作りました", pastPoliteNeg: "作りませんでした", lets: "作りましょう", te: "作って", meaning: "to make, create" },
+  { root: "ひく", polite: "ひきます", negRoot: "ひかない", negPolite: "ひきません", pastRoot: "ひいた", pastNegRoot: "ひかなかった", pastPolite: "ひきました", pastPoliteNeg: "ひきませんでした", lets: "ひきましょう", te: "ひいて", meaning: "to pull, play (instrument)" },
+  { root: "うたう", polite: "うたいます", negRoot: "うたわない", negPolite: "うたいません", pastRoot: "うたった", pastNegRoot: "うたわなかった", pastPolite: "うたいました", pastPoliteNeg: "うたいませんでした", lets: "うたいましょう", te: "うたって", meaning: "to sing" },
+  { root: "書く", polite: "書きます", negRoot: "書かない", negPolite: "書きません", pastRoot: "書いた", pastNegRoot: "書かなかった", pastPolite: "書きました", pastPoliteNeg: "書きませんでした", lets: "書きましょう", te: "書いて", meaning: "to write" },
+  { root: "聞く", polite: "聞きます", negRoot: "聞かない", negPolite: "聞きません", pastRoot: "聞いた", pastNegRoot: "聞かなかった", pastPolite: "聞きました", pastPoliteNeg: "聞きませんでした", lets: "聞きましょう", te: "聞いて", meaning: "to listen, ask" },
+  { root: "読む", polite: "読みます", negRoot: "読まない", negPolite: "読みません", pastRoot: "読んだ", pastNegRoot: "読まなかった", pastPolite: "読みました", pastPoliteNeg: "読みませんでした", lets: "読みましょう", te: "読んで", meaning: "to read" },
+  { root: "見る", polite: "見ます", negRoot: "見ない", negPolite: "見ません", pastRoot: "見た", pastNegRoot: "見なかった", pastPolite: "見ました", pastPoliteNeg: "見ませんでした", lets: "見ましょう", te: "見て", meaning: "to see, look" },
+  { root: "する", polite: "します", negRoot: "しない", negPolite: "しません", pastRoot: "した", pastNegRoot: "しなかった", pastPolite: "しました", pastPoliteNeg: "しませんでした", lets: "しましょう", te: "して", meaning: "to do" },
+  { root: "寝る", polite: "寝ます", negRoot: "寝ない", negPolite: "寝ません", pastRoot: "寝た", pastNegRoot: "寝なかった", pastPolite: "寝ました", pastPoliteNeg: "寝ませんでした", lets: "寝ましょう", te: "寝て", meaning: "to sleep" },
+  { root: "おきる", polite: "おきます", negRoot: "おきない", negPolite: "おきません", pastRoot: "おきた", pastNegRoot: "おきなかった", pastPolite: "おきました", pastPoliteNeg: "おきませんでした", lets: "おきましょう", te: "おきて", meaning: "to wake up, get up" },
+  { root: "はじまる", polite: "はじまります", negRoot: "はじまらない", negPolite: "はじまりません", pastRoot: "はじまった", pastNegRoot: "はじまらなかった", pastPolite: "はじまりました", pastPoliteNeg: "はじまりませんでした", lets: "はじまりましょう", te: "はじまって", meaning: "to begin (intransitive)" },
+  { root: "終わる", polite: "終わります", negRoot: "終わらない", negPolite: "終わりません", pastRoot: "終わった", pastNegRoot: "終わらなかった", pastPolite: "終わりました", pastPoliteNeg: "終わりませんでした", lets: "終わりましょう", te: "終わって", meaning: "to end (intransitive)" },
+  { root: "行く", polite: "行きます", negRoot: "行かない", negPolite: "行きません", pastRoot: "行った", pastNegRoot: "行かなかった", pastPolite: "行きました", pastPoliteNeg: "行きませんでした", lets: "行きましょう", te: "行って", meaning: "to go" },
+  { root: "来る", polite: "来ます", negRoot: "来ない", negPolite: "来ません", pastRoot: "来た", pastNegRoot: "来なかった", pastPolite: "来ました", pastPoliteNeg: "来ませんでした", lets: "来ましょう", te: "来て", meaning: "to come" },
+  { root: "買う", polite: "買います", negRoot: "買わない", negPolite: "買いません", pastRoot: "買った", pastNegRoot: "買わなかった", pastPolite: "買いました", pastPoliteNeg: "買いませんでした", lets: "買いましょう", te: "買って", meaning: "to buy" },
+  { root: "取る", polite: "取ります", negRoot: "取らない", negPolite: "取りません", pastRoot: "取った", pastNegRoot: "取らなかった", pastPolite: "取りました", pastPoliteNeg: "取りませんでした", lets: "取りましょう", te: "取って", meaning: "to take" },
+  { root: "わかる", polite: "わかります", negRoot: "わからない", negPolite: "わかりません", pastRoot: "わかった", pastNegRoot: "わからなかった", pastPolite: "わかりました", pastPoliteNeg: "わかりませんでした", lets: "わかりましょう", te: "わかって", meaning: "to understand" },
+  { root: "帰る", polite: "帰ります", negRoot: "帰らない", negPolite: "帰りません", pastRoot: "帰った", pastNegRoot: "帰らなかった", pastPolite: "帰りました", pastPoliteNeg: "帰りませんでした", lets: "帰りましょう", te: "帰って", meaning: "to return home" },
+  { root: "かかる", polite: "かかります", negRoot: "かからない", negPolite: "かかりません", pastRoot: "かかった", pastNegRoot: "かからなかった", pastPolite: "かかりました", pastPoliteNeg: "かかりませんでした", lets: "かかりましょう", te: "かかって", meaning: "to take (time, money)" },
+  { root: "くださる", polite: "くださいます", negRoot: "くださらない", negPolite: "くださいません", pastRoot: "くださった", pastNegRoot: "くださらなかった", pastPolite: "くださいました", pastPoliteNeg: "くださいませんでした", lets: "くださいましょう", te: "くださって", meaning: "to give (respectful)" },
+  { root: "休む", polite: "休みます", negRoot: "休まない", negPolite: "休みません", pastRoot: "休んだ", pastNegRoot: "休まなかった", pastPolite: "休みました", pastPoliteNeg: "休みませんでした", lets: "休みましょう", te: "休んで", meaning: "to rest" },
+  { root: "なる", polite: "なります", negRoot: "ならない", negPolite: "なりません", pastRoot: "なった", pastNegRoot: "ならなかった", pastPolite: "なりました", pastPoliteNeg: "なりませんでした", lets: "なりましょう", te: "なって", meaning: "to become" },
+  { root: "ふる", polite: "ふります", negRoot: "ふらない", negPolite: "ふりません", pastRoot: "ふった", pastNegRoot: "ふらなかった", pastPolite: "ふりました", pastPoliteNeg: "ふりませんでした", lets: "ふりましょう", te: "ふって", meaning: "to fall (rain, snow)" },
+  { root: "ふく", polite: "ふきます", negRoot: "ふかない", negPolite: "ふきません", pastRoot: "ふいた", pastNegRoot: "ふかなかった", pastPolite: "ふきました", pastPoliteNeg: "ふきませんでした", lets: "ふきましょう", te: "ふいて", meaning: "to blow (wind)" },
+  { root: "止む", polite: "止みます", negRoot: "止まない", negPolite: "止みません", pastRoot: "止んだ", pastNegRoot: "止まなかった", pastPolite: "止みました", pastPoliteNeg: "止みませんでした", lets: "止みましょう", te: "止んで", meaning: "to stop (rain, wind)" },
+  { root: "疲れる", polite: "疲れます", negRoot: "疲れない", negPolite: "疲れません", pastRoot: "疲れた", pastNegRoot: "疲れなかった", pastPolite: "疲れました", pastPoliteNeg: "疲れませんでした", lets: "疲れましょう", te: "疲れて", meaning: "to get tired" },
+  { root: "洗う", polite: "洗います", negRoot: "洗わない", negPolite: "洗いません", pastRoot: "洗った", pastNegRoot: "洗わなかった", pastPolite: "洗いました", pastPoliteNeg: "洗いませんでした", lets: "洗いましょう", te: "洗って", meaning: "to wash" },
+  { root: "出す", polite: "出します", negRoot: "出さない", negPolite: "出しません", pastRoot: "出した", pastNegRoot: "出さなかった", pastPolite: "出しました", pastPoliteNeg: "出しませんでした", lets: "出しましょう", te: "出して", meaning: "to take out, submit" },
+  { root: "くれる", polite: "くれます", negRoot: "くれない", negPolite: "くれません", pastRoot: "くれた", pastNegRoot: "くれなかった", pastPolite: "くれました", pastPoliteNeg: "くれませんでした", lets: "くれましょう", te: "くれて", meaning: "to give (to me/my group)" },
+  { root: "かける", polite: "かけます", negRoot: "かけない", negPolite: "かけません", pastRoot: "かけた", pastNegRoot: "かけなかった", pastPolite: "かけました", pastPoliteNeg: "かけませんでした", lets: "かけましょう", te: "かけて", meaning: "to hang, make a call" },
+  { root: "見せる", polite: "見せます", negRoot: "見せない", negPolite: "見せません", pastRoot: "見せた", pastNegRoot: "見せなかった", pastPolite: "見せました", pastPoliteNeg: "見せませんでした", lets: "見せましょう", te: "見せて", meaning: "to show" },
+  { root: "あそぶ", polite: "あそびます", negRoot: "あそばない", negPolite: "あそびません", pastRoot: "あそんだ", pastNegRoot: "あそばなかった", pastPolite: "あそびました", pastPoliteNeg: "あそびませんでした", lets: "あそびましょう", te: "あそんで", meaning: "to play" },
+  { root: "生まれる", polite: "生まれます", negRoot: "生まれない", negPolite: "生まれません", pastRoot: "生まれた", pastNegRoot: "生まれなかった", pastPolite: "生まれました", pastPoliteNeg: "生まれませんでした", lets: "生まれましょう", te: "生まれて", meaning: "to be born" },
+  { root: "あげる", polite: "あげます", negRoot: "あげない", negPolite: "あげません", pastRoot: "あげた", pastNegRoot: "あげなかった", pastPolite: "あげました", pastPoliteNeg: "あげませんでした", lets: "あげましょう", te: "あげて", meaning: "to give (to others)" },
+  { root: "会う", polite: "会います", negRoot: "会わない", negPolite: "会いません", pastRoot: "会った", pastNegRoot: "会わなかった", pastPolite: "会いました", pastPoliteNeg: "会いませんでした", lets: "会いましょう", te: "会って", meaning: "to meet" },
+  { root: "似る", polite: "似ます", negRoot: "似ない", negPolite: "似ません", pastRoot: "似た", pastNegRoot: "似なかった", pastPolite: "似ました", pastPoliteNeg: "似ませんでした", lets: "似ましょう", te: "似て", meaning: "to resemble" },
+  { root: "ならう", polite: "ならいます", negRoot: "ならわない", negPolite: "ならいません", pastRoot: "ならった", pastNegRoot: "ならわなかった", pastPolite: "ならいました", pastPoliteNeg: "ならいませんでした", lets: "ならいましょう", te: "ならって", meaning: "to learn" },
+  { root: "おしえる", polite: "おしえます", negRoot: "おしえない", negPolite: "おしえません", pastRoot: "おしえた", pastNegRoot: "おしえなかった", pastPolite: "おしえました", pastPoliteNeg: "おしえませんでした", lets: "おしえましょう", te: "おしえて", meaning: "to teach" },
+  { root: "ちがう", polite: "ちがいます", negRoot: "ちがわない", negPolite: "ちがいません", pastRoot: "ちがった", pastNegRoot: "ちがわなかった", pastPolite: "ちがいました", pastPoliteNeg: "ちがいませんでした", lets: "ちがいましょう", te: "ちがって", meaning: "to be different, wrong" },
+  { root: "もらう", polite: "もらいます", negRoot: "もらわない", negPolite: "もらいません", pastRoot: "もらった", pastNegRoot: "もらわなかった", pastPolite: "もらいました", pastPoliteNeg: "もらいませんでした", lets: "もらいましょう", te: "もらって", meaning: "to receive" },
+  { root: "送る", polite: "送ります", negRoot: "送らない", negPolite: "送りません", pastRoot: "送った", pastNegRoot: "送らなかった", pastPolite: "送りました", pastPoliteNeg: "送りませんでした", lets: "送りましょう", te: "送って", meaning: "to send" },
+  { root: "別れる", polite: "別れます", negRoot: "別れない", negPolite: "別れません", pastRoot: "別れた", pastNegRoot: "別れなかった", pastPolite: "別れました", pastPoliteNeg: "別れませんでした", lets: "別れましょう", te: "別れて", meaning: "to separate, break up" },
+  { root: "話す", polite: "話します", negRoot: "話さない", negPolite: "話しません", pastRoot: "話した", pastNegRoot: "話さなかった", pastPolite: "話しました", pastPoliteNeg: "話しませんでした", lets: "話しましょう", te: "話して", meaning: "to speak" },
+  { root: "泳ぐ", polite: "泳ぎます", negRoot: "泳がない", negPolite: "泳ぎません", pastRoot: "泳いだ", pastNegRoot: "泳がなかった", pastPolite: "泳ぎました", pastPoliteNeg: "泳ぎませんでした", lets: "泳ぎましょう", te: "泳いで", meaning: "to swim" },
+  { root: "死ぬ", polite: "死にます", negRoot: "死なない", negPolite: "死にません", pastRoot: "死んだ", pastNegRoot: "死ななかった", pastPolite: "死にました", pastPoliteNeg: "死にませんでした", lets: "死にましょう", te: "死んで", meaning: "to die" },
+  { root: "言う", polite: "言います", negRoot: "言わない", negPolite: "言いません", pastRoot: "言った", pastNegRoot: "言わなかった", pastPolite: "言いました", pastPoliteNeg: "言いませんでした", lets: "言いましょう", te: "言って", meaning: "to say" },
+  { root: "はじめる", polite: "はじめます", negRoot: "はじめない", negPolite: "はじめません", pastRoot: "はじめた", pastNegRoot: "はじめなかった", pastPolite: "はじめました", pastPoliteNeg: "はじめませんでした", lets: "はじめましょう", te: "はじめて", meaning: "to begin (transitive)" },
+  { root: "よぶ", polite: "よびます", negRoot: "よばない", negPolite: "よびません", pastRoot: "よんだ", pastNegRoot: "よばなかった", pastPolite: "よびました", pastPoliteNeg: "よびませんでした", lets: "よびましょう", te: "よんで", meaning: "to call" },
+  { root: "使う", polite: "使います", negRoot: "使わない", negPolite: "使いません", pastRoot: "使った", pastNegRoot: "使わなかった", pastPolite: "使いました", pastPoliteNeg: "使いませんでした", lets: "使いましょう", te: "使って", meaning: "to use" },
+  { root: "なげる", polite: "なげます", negRoot: "なげない", negPolite: "なげません", pastRoot: "なげた", pastNegRoot: "なげなかった", pastPolite: "なげました", pastPoliteNeg: "なげませんでした", lets: "なげましょう", te: "なげて", meaning: "to throw" },
+  { root: "打つ", polite: "打ちます", negRoot: "打たない", negPolite: "打ちません", pastRoot: "打った", pastNegRoot: "打たなかった", pastPolite: "打ちました", pastPoliteNeg: "打ちませんでした", lets: "打ちましょう", te: "打って", meaning: "to hit" },
+  { root: "まつ", polite: "まちます", negRoot: "またない", negPolite: "まちません", pastRoot: "まった", pastNegRoot: "またなかった", pastPolite: "まちました", pastPoliteNeg: "まちませんでした", lets: "まちましょう", te: "まって", meaning: "to wait" },
+  { root: "かす", polite: "かします", negRoot: "かさない", negPolite: "かしません", pastRoot: "かした", pastNegRoot: "かさなかった", pastPolite: "かしました", pastPoliteNeg: "かしませんでした", lets: "かしましょう", te: "かして", meaning: "to lend" },
+  { root: "かえす", polite: "かえします", negRoot: "かえさない", negPolite: "かえしません", pastRoot: "かえした", pastNegRoot: "かえさなかった", pastPolite: "かえしました", pastPoliteNeg: "かえしませんでした", lets: "かえしましょう", te: "かえして", meaning: "to return (something)" },
+  { root: "もつ", polite: "もちます", negRoot: "もたない", negPolite: "もちません", pastRoot: "もった", pastNegRoot: "もたなかった", pastPolite: "もちました", pastPoliteNeg: "もちませんでした", lets: "もちましょう", te: "もって", meaning: "to hold, have" },
+  { root: "開ける", polite: "開けます", negRoot: "開けない", negPolite: "開けません", pastRoot: "開けた", pastNegRoot: "開けなかった", pastPolite: "開けました", pastPoliteNeg: "開けませんでした", lets: "開けましょう", te: "開けて", meaning: "to open (transitive)" },
+  { root: "つける", polite: "つけます", negRoot: "つけない", negPolite: "つけません", pastRoot: "つけた", pastNegRoot: "つけなかった", pastPolite: "つけました", pastPoliteNeg: "つけませんでした", lets: "つけましょう", te: "つけて", meaning: "to turn on" },
+  { root: "わすれる", polite: "わすれます", negRoot: "わすれない", negPolite: "わすれません", pastRoot: "わすれた", pastNegRoot: "わすれなかった", pastPolite: "わすれました", pastPoliteNeg: "わすれませんでした", lets: "わすれましょう", te: "わすれて", meaning: "to forget" },
+  { root: "占める", polite: "占めます", negRoot: "占めない", negPolite: "占めません", pastRoot: "占めた", pastNegRoot: "占めなかった", pastPolite: "占めました", pastPoliteNeg: "占めませんでした", lets: "占めましょう", te: "占めて", meaning: "to occupy, account for" },
+  { root: "けす", polite: "けします", negRoot: "けさない", negPolite: "けしません", pastRoot: "けした", pastNegRoot: "けさなかった", pastPolite: "けしました", pastPoliteNeg: "けしませんでした", lets: "けしましょう", te: "けして", meaning: "to turn off, erase" },
+  { root: "むかえる", polite: "むかえます", negRoot: "むかえない", negPolite: "むかえません", pastRoot: "むかえた", pastNegRoot: "むかえなかった", pastPolite: "むかえました", pastPoliteNeg: "むかえませんでした", lets: "むかえましょう", te: "むかえて", meaning: "to welcome, pick up" },
+  { root: "みおくる", polite: "みおくります", negRoot: "みおくらない", negPolite: "みおくりません", pastRoot: "みおくった", pastNegRoot: "みおくらなかった", pastPolite: "みおくりました", pastPoliteNeg: "みおくりませんでした", lets: "みおくりましょう", te: "みおくって", meaning: "to see off" },
+  { root: "かりる", polite: "かります", negRoot: "かりない", negPolite: "かりません", pastRoot: "かりた", pastNegRoot: "かりなかった", pastPolite: "かりました", pastPoliteNeg: "かりませんでした", lets: "かりましょう", te: "かりて", meaning: "to borrow" },
+  { root: "おぼえる", polite: "おぼえます", negRoot: "おぼえない", negPolite: "おぼえません", pastRoot: "おぼえた", pastNegRoot: "おぼえなかった", pastPolite: "おぼえました", pastPoliteNeg: "おぼえませんでした", lets: "おぼえましょう", te: "おぼえて", meaning: "to remember, memorize" },
+  { root: "すう", polite: "すいます", negRoot: "すわない", negPolite: "すいません", pastRoot: "すった", pastNegRoot: "すわなかった", pastPolite: "すいました", pastPoliteNeg: "すいませんでした", lets: "すいましょう", te: "すって", meaning: "to smoke, inhale" },
+  { root: "つく", polite: "つきます", negRoot: "つかない", negPolite: "つきません", pastRoot: "ついた", pastNegRoot: "つかなかった", pastPolite: "つきました", pastPoliteNeg: "つきませんでした", lets: "つきましょう", te: "ついて", meaning: "to arrive, turn on (intransitive)" },
+  { root: "出る", polite: "出ます", negRoot: "出ない", negPolite: "出ません", pastRoot: "出た", pastNegRoot: "出なかった", pastPolite: "出ました", pastPoliteNeg: "出ませんでした", lets: "出ましょう", te: "出て", meaning: "to leave, exit" },
+  { root: "乗る", polite: "乗ります", negRoot: "乗らない", negPolite: "乗りません", pastRoot: "乗った", pastNegRoot: "乗らなかった", pastPolite: "乗りました", pastPoliteNeg: "乗りませんでした", lets: "乗りましょう", te: "乗って", meaning: "to ride, get on" },
+  { root: "のりかえる", polite: "のりかえます", negRoot: "のりかえない", negPolite: "のりかえません", pastRoot: "のりかえた", pastNegRoot: "のりかえなかった", pastPolite: "のりかえました", pastPoliteNeg: "のりかえませんでした", lets: "のりかえましょう", te: "のりかえて", meaning: "to transfer (vehicles)" },
+  { root: "降りる", polite: "降ります", negRoot: "降りない", negPolite: "降りません", pastRoot: "降りた", pastNegRoot: "降りなかった", pastPolite: "降りました", pastPoliteNeg: "降りませんでした", lets: "降りましょう", te: "降りて", meaning: "to get off" },
+  { root: "あるく", polite: "あるきます", negRoot: "あるかない", negPolite: "あるきません", pastRoot: "あるいた", pastNegRoot: "あるかなかった", pastPolite: "あるきました", pastPoliteNeg: "あるきませんでした", lets: "あるきましょう", te: "あるいて", meaning: "to walk" },
+  { root: "とまる", polite: "とまります", negRoot: "とまらない", negPolite: "とまりません", pastRoot: "とまった", pastNegRoot: "とまらなかった", pastPolite: "とまりました", pastPoliteNeg: "とまりませんでした", lets: "とまりましょう", te: "とまって", meaning: "to stop (intransitive)" },
+  { root: "描く", polite: "描きます", negRoot: "描かない", negPolite: "描きません", pastRoot: "描いた", pastNegRoot: "描かなかった", pastPolite: "描きました", pastPoliteNeg: "描きませんでした", lets: "描きましょう", te: "描いて", meaning: "to draw" },
+  { root: "とぶ", polite: "とびます", negRoot: "とばない", negPolite: "とびません", pastRoot: "とんだ", pastNegRoot: "とばなかった", pastPolite: "とびました", pastPoliteNeg: "とびませんでした", lets: "とびましょう", te: "とんで", meaning: "to fly, jump" },
+  { root: "登る", polite: "登ります", negRoot: "登らない", negPolite: "登りません", pastRoot: "登った", pastNegRoot: "登らなかった", pastPolite: "登りました", pastPoliteNeg: "登りませんでした", lets: "登りましょう", te: "登って", meaning: "to climb" },
+  { root: "入る", polite: "入ります", negRoot: "入らない", negPolite: "入りません", pastRoot: "入った", pastNegRoot: "入らなかった", pastPolite: "入りました", pastPoliteNeg: "入りませんでした", lets: "入りましょう", te: "入って", meaning: "to enter" },
+  { root: "はしる", polite: "はしります", negRoot: "はしらない", negPolite: "はしりません", pastRoot: "はしった", pastNegRoot: "はしらなかった", pastPolite: "はしりました", pastPoliteNeg: "はしりませんでした", lets: "はしりましょう", te: "はしって", meaning: "to run" },
+  { root: "やる", polite: "やります", negRoot: "やらない", negPolite: "やりません", pastRoot: "やった", pastNegRoot: "やらなかった", pastPolite: "やりました", pastPoliteNeg: "やりませんでした", lets: "やりましょう", te: "やって", meaning: "to do (casual)" },
+  { root: "すむ", polite: "すみます", negRoot: "すまない", negPolite: "すみません", pastRoot: "すんだ", pastNegRoot: "すまなかった", pastPolite: "すみました", pastPoliteNeg: "すみませんでした", lets: "すみましょう", te: "すんで", meaning: "to live" },
+  { root: "みがく", polite: "みがきます", negRoot: "みがかない", negPolite: "みがきません", pastRoot: "みがいた", pastNegRoot: "みがかなかった", pastPolite: "みがきました", pastPoliteNeg: "みがきませんでした", lets: "みがきましょう", te: "みがいて", meaning: "to polish, brush" },
+  { root: "そる", polite: "そります", negRoot: "そらない", negPolite: "そりません", pastRoot: "そった", pastNegRoot: "そらなかった", pastPolite: "そりました", pastPoliteNeg: "そりませんでした", lets: "そりましょう", te: "そって", meaning: "to shave" },
+  { root: "あびる", polite: "あびます", negRoot: "あびない", negPolite: "あびません", pastRoot: "あびた", pastNegRoot: "あびなかった", pastPolite: "あびました", pastPoliteNeg: "あびませんでした", lets: "あびましょう", te: "あびて", meaning: "to take a shower" },
+  { root: "計る", polite: "計ります", negRoot: "計らない", negPolite: "計りません", pastRoot: "計った", pastNegRoot: "計らなかった", pastPolite: "計りました", pastPoliteNeg: "計りませんでした", lets: "計りましょう", te: "計って", meaning: "to measure" },
+  { root: "思う", polite: "思います", negRoot: "思わない", negPolite: "思いません", pastRoot: "思った", pastNegRoot: "思わなかった", pastPolite: "思いました", pastPoliteNeg: "思いませんでした", lets: "思いましょう", te: "思って", meaning: "to think" },
+  { root: "入れる", polite: "入れます", negRoot: "入れない", negPolite: "入れません", pastRoot: "入れた", pastNegRoot: "入れなかった", pastPolite: "入れました", pastPoliteNeg: "入れませんでした", lets: "入れましょう", te: "入れて", meaning: "to put in" },
+  { root: "引く", polite: "引きます", negRoot: "引かない", negPolite: "引きません", pastRoot: "引いた", pastNegRoot: "引かなかった", pastPolite: "引きました", pastPoliteNeg: "引きませんでした", lets: "引きましょう", te: "引いて", meaning: "to pull" },
+  { root: "おく", polite: "おきます", negRoot: "おかない", negPolite: "おきません", pastRoot: "おいた", pastNegRoot: "おかなかった", pastPolite: "おきました", pastPoliteNeg: "おきませんでした", lets: "おきましょう", te: "おいて", meaning: "to put, place" },
+  { root: "のせる", polite: "のせます", negRoot: "のせない", negPolite: "のせません", pastRoot: "のせた", pastNegRoot: "のせなかった", pastPolite: "のせました", pastPoliteNeg: "のせませんでした", lets: "のせましょう", te: "のせて", meaning: "to place on, give a ride" },
+  { root: "あく", polite: "あきます", negRoot: "あかない", negPolite: "あきません", pastRoot: "あいた", pastNegRoot: "あかなかった", pastPolite: "あきました", pastPoliteNeg: "あきませんでした", lets: "あきましょう", te: "あいて", meaning: "to open (intransitive)" },
+  { root: "閉じる", polite: "閉じます", negRoot: "閉じない", negPolite: "閉じません", pastRoot: "閉じた", pastNegRoot: "閉じなかった", pastPolite: "閉じました", pastPoliteNeg: "閉じませんでした", lets: "閉じましょう", te: "閉じて", meaning: "to close (book, eyes)" },
+  { root: "閉まる", polite: "閉まります", negRoot: "閉まらない", negPolite: "閉まりません", pastRoot: "閉まった", pastNegRoot: "閉まらなかった", pastPolite: "閉まりました", pastPoliteNeg: "閉まりませんでした", lets: "閉まりましょう", te: "閉まって", meaning: "to close (intransitive)" },
+  { root: "きえる", polite: "きえます", negRoot: "きえない", negPolite: "きえません", pastRoot: "きえた", pastNegRoot: "きえなかった", pastPolite: "きえました", pastPoliteNeg: "きえませんでした", lets: "きえましょう", te: "きえて", meaning: "to disappear, go out" },
+  { root: "なく", polite: "なきます", negRoot: "なかない", negPolite: "なきません", pastRoot: "ないた", pastNegRoot: "なかなかった", pastPolite: "なきました", pastPoliteNeg: "なきませんでした", lets: "なきましょう", te: "ないて", meaning: "to cry" },
+  { root: "わらう", polite: "わらいます", negRoot: "わらわない", negPolite: "わらいません", pastRoot: "わらった", pastNegRoot: "わらわなかった", pastPolite: "わらいました", pastPoliteNeg: "わらいませんでした", lets: "わらいましょう", te: "わらって", meaning: "to laugh" },
+  { root: "立つ", polite: "立ちます", negRoot: "立たない", negPolite: "立ちません", pastRoot: "立った", pastNegRoot: "立たなかった", pastPolite: "立ちました", pastPoliteNeg: "立ちませんでした", lets: "立ちましょう", te: "立って", meaning: "to stand" },
+  { root: "すわる", polite: "すわります", negRoot: "すわらない", negPolite: "すわりません", pastRoot: "すわった", pastNegRoot: "すわらなかった", pastPolite: "すわりました", pastPoliteNeg: "すわりませんでした", lets: "すわりましょう", te: "すわって", meaning: "to sit" },
+  { root: "しらべる", polite: "しらべます", negRoot: "しらべない", negPolite: "しらべません", pastRoot: "しらべた", pastNegRoot: "しらべなかった", pastPolite: "しらべました", pastPoliteNeg: "しらべませんでした", lets: "しらべましょう", te: "しらべて", meaning: "to investigate, look up" },
+  { root: "さがす", polite: "さがします", negRoot: "さがさない", negPolite: "さがしません", pastRoot: "さがした", pastNegRoot: "さがさなかった", pastPolite: "さがしました", pastPoliteNeg: "さがしませんでした", lets: "さがしましょう", te: "さがして", meaning: "to search for" },
+  { root: "売る", polite: "売ります", negRoot: "売らない", negPolite: "売りません", pastRoot: "売った", pastNegRoot: "売らなかった", pastPolite: "売りました", pastPoliteNeg: "売りませんでした", lets: "売りましょう", te: "売って", meaning: "to sell" },
+  { root: "知る", polite: "知ります", negRoot: "知らない", negPolite: "知りません", pastRoot: "知った", pastNegRoot: "知らなかった", pastPolite: "知りました", pastPoliteNeg: "知りませんでした", lets: "知りましょう", te: "知って", meaning: "to know" },
+  { root: "つとめる", polite: "つとめます", negRoot: "つとめない", negPolite: "つとめません", pastRoot: "つとめた", pastNegRoot: "つとめなかった", pastPolite: "つとめました", pastPoliteNeg: "つとめませんでした", lets: "つとめましょう", te: "つとめて", meaning: "to work for" },
+  { root: "知らせる", polite: "知らせます", negRoot: "知らせない", negPolite: "知らせません", pastRoot: "知らせた", pastNegRoot: "知らせなかった", pastPolite: "知らせました", pastPoliteNeg: "知らせませんでした", lets: "知らせましょう", te: "知らせて", meaning: "to inform" },
+  { root: "うかがう", polite: "うかがいます", negRoot: "うかがわない", negPolite: "うかがいません", pastRoot: "うかがった", pastNegRoot: "うかがわなかった", pastPolite: "うかがいました", pastPoliteNeg: "うかがいませんでした", lets: "うかがいましょう", te: "うかがって", meaning: "to visit, ask (humble)" },
+  { root: "着る", polite: "着ます", negRoot: "着ない", negPolite: "着ません", pastRoot: "着た", pastNegRoot: "着なかった", pastPolite: "着ました", pastPoliteNeg: "着ませんでした", lets: "着ましょう", te: "着て", meaning: "to wear (upper body)" },
+  { root: "かぶる", polite: "かぶります", negRoot: "かぶらない", negPolite: "かぶりません", pastRoot: "かぶった", pastNegRoot: "かぶらなかった", pastPolite: "かぶりました", pastPoliteNeg: "かぶりませんでした", lets: "かぶりましょう", te: "かぶって", meaning: "to wear (on head)" },
+  { root: "はく", polite: "はきます", negRoot: "はかない", negPolite: "はきません", pastRoot: "はいた", pastNegRoot: "はかなかった", pastPolite: "はきました", pastPoliteNeg: "はきませんでした", lets: "はきましょう", te: "はいて", meaning: "to wear (lower body)" },
+  { root: "ぬぐ", polite: "ぬぎます", negRoot: "ぬがない", negPolite: "ぬぎません", pastRoot: "ぬいだ", pastNegRoot: "ぬがなかった", pastPolite: "ぬぎました", pastPoliteNeg: "ぬぎませんでした", lets: "ぬぎましょう", te: "ぬいで", meaning: "to take off (clothes)" },
+  { root: "写す", polite: "写します", negRoot: "写さない", negPolite: "写しません", pastRoot: "写した", pastNegRoot: "写さなかった", pastPolite: "写しました", pastPoliteNeg: "写しませんでした", lets: "写しましょう", te: "写して", meaning: "to copy, photograph" },
+  { root: "たのむ", polite: "たのみます", negRoot: "たのまない", negPolite: "たのみません", pastRoot: "たのんだ", pastNegRoot: "たのまなかった", pastPolite: "たのみました", pastPoliteNeg: "たのみませんでした", lets: "たのみましょう", te: "たのんで", meaning: "to request, ask a favor" },
+  { root: "動く", polite: "動きます", negRoot: "動かない", negPolite: "動きません", pastRoot: "動いた", pastNegRoot: "動かなかった", pastPolite: "動きました", pastPoliteNeg: "動きませんでした", lets: "動きましょう", te: "動いて", meaning: "to move" },
+  { root: "向く", polite: "向きます", negRoot: "向かない", negPolite: "向きません", pastRoot: "向いた", pastNegRoot: "向かなかった", pastPolite: "向きました", pastPoliteNeg: "向きませんでした", lets: "向きましょう", te: "向いて", meaning: "to face, turn toward" },
+  { root: "あつめる", polite: "あつめます", negRoot: "あつめない", negPolite: "あつめません", pastRoot: "あつめた", pastNegRoot: "あつめなかった", pastPolite: "あつめました", pastPoliteNeg: "あつめませんでした", lets: "あつめましょう", te: "あつめて", meaning: "to collect, gather" },
+  { root: "すてる", polite: "すてます", negRoot: "すてない", negPolite: "すてません", pastRoot: "すてた", pastNegRoot: "すてなかった", pastPolite: "すてました", pastPoliteNeg: "すてませんでした", lets: "すてましょう", te: "すてて", meaning: "to throw away" },
+  { root: "殺す", polite: "殺します", negRoot: "殺さない", negPolite: "殺しません", pastRoot: "殺した", pastNegRoot: "殺さなかった", pastPolite: "殺しました", pastPoliteNeg: "殺しませんでした", lets: "殺しましょう", te: "殺して", meaning: "to kill" },
+  { root: "わる", polite: "わります", negRoot: "わらない", negPolite: "わりません", pastRoot: "わった", pastNegRoot: "わらなかった", pastPolite: "わりました", pastPoliteNeg: "わりませんでした", lets: "わりましょう", te: "わって", meaning: "to break, divide" },
+  { root: "さわる", polite: "さわります", negRoot: "さわらない", negPolite: "さわりません", pastRoot: "さわった", pastNegRoot: "さわらなかった", pastPolite: "さわりました", pastPoliteNeg: "さわりませんでした", lets: "さわりましょう", te: "さわって", meaning: "to touch" },
+  { root: "ひろう", polite: "ひろいます", negRoot: "ひろわない", negPolite: "ひろいません", pastRoot: "ひろった", pastNegRoot: "ひろわなかった", pastPolite: "ひろいました", pastPoliteNeg: "ひろいませんでした", lets: "ひろいましょう", te: "ひろって", meaning: "to pick up" },
+  { root: "こまる", polite: "こまります", negRoot: "こまらない", negPolite: "こまりません", pastRoot: "こまった", pastNegRoot: "こまらなかった", pastPolite: "こまりました", pastPoliteNeg: "こまりませんでした", lets: "こまりましょう", te: "こまって", meaning: "to be in trouble" },
+  { root: "払う", polite: "払います", negRoot: "払わない", negPolite: "払いません", pastRoot: "払った", pastNegRoot: "払わなかった", pastPolite: "払いました", pastPoliteNeg: "払いませんでした", lets: "払いましょう", te: "払って", meaning: "to pay" },
+  { root: "運ぶ", polite: "運びます", negRoot: "運ばない", negPolite: "運びません", pastRoot: "運んだ", pastNegRoot: "運ばなかった", pastPolite: "運びました", pastPoliteNeg: "運びませんでした", lets: "運びましょう", te: "運んで", meaning: "to carry" },
+  { root: "わたす", polite: "わたします", negRoot: "わたさない", negPolite: "わたしません", pastRoot: "わたした", pastNegRoot: "わたさなかった", pastPolite: "わたしました", pastPoliteNeg: "わたしませんでした", lets: "わたしましょう", te: "わたして", meaning: "to hand over" },
+  { root: "てつだう", polite: "てつだいます", negRoot: "てつだわない", negPolite: "てつだいません", pastRoot: "てつだった", pastNegRoot: "てつだわなかった", pastPolite: "てつだいました", pastPoliteNeg: "てつだいませんでした", lets: "てつだいましょう", te: "てつだって", meaning: "to help" },
+  { root: "受ける", polite: "受けます", negRoot: "受けない", negPolite: "受けません", pastRoot: "受けた", pastNegRoot: "受けなかった", pastPolite: "受けました", pastPoliteNeg: "受けませんでした", lets: "受けましょう", te: "受けて", meaning: "to receive, take (exam)" },
+  { root: "なくなる", polite: "なくなります", negRoot: "なくならない", negPolite: "なくなりません", pastRoot: "なくなった", pastNegRoot: "なくならなかった", pastPolite: "なくなりました", pastPoliteNeg: "なくなりませんでした", lets: "なくなりましょう", te: "なくなって", meaning: "to be lost, disappear" }
+];
+
+/* ===== Verb Section Render ===== */
+function renderVerbTables() {
+    const rulesContainer = document.getElementById('rulesTableContainer');
+    const verbsContainer = document.getElementById('verbTableContainer');
+
+    let rulesHtml = '<table class="data-table">';
+    rulesHtml += '<thead><tr><th>Verb Group</th><th>Dictionary Ending</th><th>Change for て/た Form</th><th>Example</th><th>て Form</th><th>た Form</th></tr></thead><tbody>';
+    teTaRulesData.forEach(row => {
+        rulesHtml += `<tr>
+            <td>${row.group}</td>
+            <td>${row.ending}</td>
+            <td>${row.change}</td>
+            <td>${row.example}</td>
+            <td>${row.te}</td>
+            <td>${row.ta}</td>
+        </tr>`;
+    });
+    rulesHtml += '</tbody></table>';
+    rulesContainer.innerHTML = rulesHtml;
+
+    let verbsHtml = '<table class="data-table">';
+    verbsHtml += `<thead><tr>
+        <th>辞書形 (Root)</th><th>ます形 (Polite)</th><th>ない形 (Neg. Root)</th><th>ません形 (Neg. Polite)</th>
+        <th>た形 (Past Root)</th><th>なかった形 (Past Neg. Root)</th><th>ました形 (Past Polite)</th><th>ませんでした形 (Past Polite Neg.)</th>
+        <th>ましょう形 ("Let's")</th><th>て形 (Te-form)</th><th>意味 (Meaning)</th>
+    </tr></thead><tbody>`;
+    verbData.forEach(v => {
+        verbsHtml += `<tr>
+            <td>${v.root}</td><td>${v.polite}</td><td>${v.negRoot}</td><td>${v.negPolite}</td>
+            <td>${v.pastRoot}</td><td>${v.pastNegRoot}</td><td>${v.pastPolite}</td><td>${v.pastPoliteNeg}</td>
+            <td>${v.lets}</td><td>${v.te}</td><td>${v.meaning}</td>
+        </tr>`;
+    });
+    verbsHtml += '</tbody></table>';
+    verbsContainer.innerHTML = verbsHtml;
+}
+
+
+// Initial Draw for Verb Tables
+document.addEventListener('DOMContentLoaded', renderVerbTables);
+
+</script>
+</body>
+</html>

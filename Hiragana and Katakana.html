@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>JP Trainer — Kana Lesson + Trace + Flashcards</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+
+<!-- Stroke-order SVGs from AnimCJK.
+     Kana = LGPL. Kanji = Arphic Public License.
+     Original project: https://github.com/parsimonhi/animCJK -->
+
+<style>
+  :root { --box:300px; }
+  body { font-family: system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans JP","Yu Gothic","Meiryo",sans-serif; margin:24px; background:#fafafa; color:#111; }
+  h1 { margin:0 0 8px; }
+  .muted { color:#666; font-size:14px; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; }
+  .stack { display:flex; flex-direction:column; gap:8px; }
+  button { padding:10px 14px; border-radius:10px; border:1px solid #ccc; background:#fff; cursor:pointer; }
+  button:disabled{ opacity:.5; cursor:default; }
+  .primary { background:#111; color:#fff; border-color:#111; }
+  .ghost { background:#f7f7f7; }
+  .screen { display:none; } .screen.show { display:block; }
+  .topbar { display:flex; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap; }
+  .topbar.center { justify-content:center; }
+  .badge { font-size:12px; color:#444; background:#f2f2f2; padding:4px 8px; border-radius:999px; }
+  .right { margin-left:auto; }
+  .card { border:1px solid #e5e5e5; border-radius:14px; padding:20px; width:100%; max-width:980px; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.05); }
+  .big { font-size:84px; line-height:1; margin:4px 0; }
+  .reading { font-size:22px; margin-top:6px; letter-spacing:.5px; }
+  .controls { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+  .hidden { display:none !important; }
+
+  .practiceRow { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; }
+
+  .padWrap {
+    position: relative; display:inline-block; padding:8px; border-radius:10px;
+    background:
+      linear-gradient(#eee 1px, transparent 1px),
+      linear-gradient(90deg, #eee 1px, transparent 1px);
+    background-size:20px 20px;
+    overflow: hidden;
+  }
+  #pad {
+    position:relative; z-index:2; width:var(--box); height:var(--box);
+    border:1px solid #e5e5e5; border-radius:8px; background:transparent; touch-action:none;
+  }
+  #overlayChar {
+    position:absolute; inset:8px auto auto 8px; width:var(--box); height:var(--box);
+    z-index:1; display:flex; align-items:center; justify-content:center; pointer-events:none;
+    color:#000; opacity:.08;
+    font-size:220px; line-height:1; user-select:none;
+    font-family: "Noto Sans JP","Yu Gothic","Hiragino Kaku Gothic ProN","Meiryo",system-ui,sans-serif;
+  }
+
+  #guidePanel {
+    border:1px solid #e5e5e5; border-radius:12px; padding:12px; background:#fafafa;
+    width:var(--box);
+  }
+  #guideWrap { width:var(--box); height:var(--box); border:1px dashed #e5e5e5; border-radius:8px; background:#fff; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  #guideWrap svg { width:100%; height:100%; opacity:.95; }
+  .tiny { font-size:12px; color:#555; }
+
+  .sectionTitle { margin:18px 0 10px; font-weight:600; font-size:16px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap:12px; }
+  .cell { border:1px solid #eaeaea; border-radius:12px; padding:14px 10px; text-align:center; background:#fff; }
+  .cell .c { font-size:40px; line-height:1; white-space:nowrap; }
+  .cell .r { font-size:13px; color:#555; margin-top:6px; white-space:nowrap; }
+  .cell .row2 { display:flex; align-items:center; justify-content:center; gap:6px; margin-top:8px; }
+  .pill { font-size:12px; padding:6px 10px; border-radius:999px; background:#f4f4f4; border:1px solid #e6e6e6; cursor:pointer; }
+  .pill.active { background:#111; border-color:#111; color:#fff; }
+
+  .filters { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; width:100%; }
+
+  .infoSection { margin-top:18px; }
+  .infoGrid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:12px; }
+  .infoCard { border:1px solid #eaeaea; border-radius:12px; background:#fff; padding:12px; }
+  .infoTitle { font-weight:700; margin-bottom:6px; }
+  .infoText { font-size:14px; color:#333; margin-bottom:8px; }
+  .examples { display:flex; flex-direction:column; gap:6px; }
+  .exampleRow { display:flex; align-items:center; gap:8px; }
+  .exKana { font-size:22px; min-width:96px; text-align:center; }
+  .exRoma { font-size:14px; color:#555; min-width:110px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+</style>
+</head>
+<body>
+
+<!-- CHAPTERS -->
+<section id="screen-chapters" class="screen show">
+  <h1>JP Trainer</h1>
+  <p class="muted">Choose a chapter.</p>
+  <div id="chapters-list" class="row" style="margin-top:10px;"></div>
+</section>
+
+<!-- UNITS -->
+<section id="screen-units" class="screen">
+  <div class="topbar">
+    <button id="backToChapters">← Chapters</button>
+    <span id="unitDeckLabel" class="badge">Chapter</span>
+  </div>
+  <div class="stack">
+    <button id="openUnitLesson" class="ghost">Unit 1.1: Lesson (ALL)</button>
+    <button id="openUnitStroke" class="ghost">Unit 1.2: Trace</button>
+    <button id="openUnitFlash" class="ghost">Unit 1.3: Flashcards</button>
+  </div>
+  <p class="muted" style="margin-top:10px; max-width:980px;">
+    Lesson shows <b>everything</b> in one scroll. Trace & Flashcards practice only <b>base + dakuten + handakuten</b>.
+  </p>
+</section>
+
+<!-- UNIT 1.1 / 2.1: LESSON -->
+<section id="screen-lesson" class="screen">
+  <div class="topbar center">
+    <button id="backToUnits0">← Units</button>
+    <span id="lessonDeckLabel" class="badge">Chapter</span>
+  </div>
+
+  <div class="filters" style="margin-bottom:8px;">
+    <button id="toggleRomaji" class="pill">Romaji: On</button>
+    <button class="pill active" data-filter="all">All</button>
+    <button class="pill" data-filter="base">Base</button>
+    <button class="pill" data-filter="dakuten">Dakuten</button>
+    <button class="pill" data-filter="handakuten">Handakuten</button>
+    <button class="pill" data-filter="small">Small + Yōon</button>
+    <button class="pill" data-filter="misc">Misc</button>
+  </div>
+
+  <div class="card">
+    <div id="lessonContainer" aria-live="polite"></div>
+    <div id="lessonInfo" class="infoSection" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- UNIT 1.2 / 2.2: TRACE -->
+<section id="screen-stroke" class="screen">
+  <div class="topbar">
+    <button id="backToUnits1">← Units</button>
+    <span id="strokeDeckLabel" class="badge">Chapter</span>
+    <span id="strokeCounter" class="muted" aria-live="polite"></span>
+    <button id="strokePrev" class="ghost">Prev</button>
+    <button id="strokeNext" class="ghost">Next</button>
+
+    <span class="right"></span>
+    <button id="toggleOverlay" class="ghost">Overlay: Off</button>
+    <button id="toggleGuide" class="ghost">Guide: Off</button>
+  </div>
+
+  <div class="card">
+    <div id="strokeChar" class="big">あ</div>
+    <div id="strokeReading" class="reading">a</div>
+
+    <div class="practiceRow">
+      <div class="padWrap">
+        <div id="overlayChar" class="hidden">あ</div>
+        <canvas id="pad" width="300" height="300"></canvas>
+      </div>
+
+      <aside id="guidePanel" class="hidden">
+        <div class="tiny" style="margin-bottom:8px;">Official stroke order</div>
+        <div id="guideWrap"><div class="tiny muted">Loading…</div></div>
+        <div class="controls" style="margin-top:10px;">
+          <button id="replayAnim" class="ghost">Replay</button>
+        </div>
+        <div class="tiny muted">Source: open stroke-order SVGs</div>
+      </aside>
+    </div>
+
+    <div class="controls">
+      <button id="clearPad" class="ghost">Clear drawing</button>
+    </div>
+  </div>
+</section>
+
+<!-- UNIT 1.3 / 2.3: FLASHCARDS -->
+<section id="screen-flash" class="screen">
+  <div class="topbar">
+    <button id="backToUnits2">← Units</button>
+    <span id="flashDeckLabel" class="badge">Chapter</span>
+    <span id="flashCounter" class="muted" aria-live="polite"></span>
+    <span class="right muted">First pass shuffled; then wrong items more often.</span>
+  </div>
+
+  <div class="card">
+    <div id="flashChar" class="big">あ</div>
+    <div id="flashReading" class="reading hidden" aria-live="polite">a</div>
+
+    <div class="controls">
+      <button id="flashSpeak" class="ghost">🔊 Play</button>
+      <button id="flashShow" class="ghost">Show reading</button>
+      <button id="flashWrong" class="ghost">Wrong</button>
+      <button id="flashRight" class="ghost">Correct ✓</button>
+    </div>
+  </div>
+</section>
+
+<!-- Credits footer (visible to users) -->
+<footer class="muted" style="margin-top:16px;">
+  Stroke-order diagrams © <a href="https://github.com/parsimonhi/animCJK" target="_blank" rel="noopener">AnimCJK</a>.
+  Kana SVGs under LGPL; Kanji SVGs include Arphic Public License.
+</footer>
+
+<script>
+/* =========================
+   1) DATA (expanded)
+   ========================= */
+
+/* Base (practice) sets: exclude ん/ン from practice; Lesson will include them. */
+const HIRA_BASE = [
+  {char:"あ",reading:"a"},{char:"い",reading:"i"},{char:"う",reading:"u"},{char:"え",reading:"e"},{char:"お",reading:"o"},
+  {char:"か",reading:"ka"},{char:"き",reading:"ki"},{char:"く",reading:"ku"},{char:"け",reading:"ke"},{char:"こ",reading:"ko"},
+  {char:"さ",reading:"sa"},{char:"し",reading:"shi"},{char:"す",reading:"su"},{char:"せ",reading:"se"},{char:"そ",reading:"so"},
+  {char:"た",reading:"ta"},{char:"ち",reading:"chi"},{char:"つ",reading:"tsu"},{char:"て",reading:"te"},{char:"と",reading:"to"},
+  {char:"な",reading:"na"},{char:"に",reading:"ni"},{char:"ぬ",reading:"nu"},{char:"ね",reading:"ne"},{char:"の",reading:"no"},
+  {char:"は",reading:"ha"},{char:"ひ",reading:"hi"},{char:"ふ",reading:"fu"},{char:"へ",reading:"he"},{char:"ほ",reading:"ho"},
+  {char:"ま",reading:"ma"},{char:"み",reading:"mi"},{char:"む",reading:"mu"},{char:"め",reading:"me"},{char:"も",reading:"mo"},
+  {char:"や",reading:"ya"},{char:"ゆ",reading:"yu"},{char:"よ",reading:"yo"},
+  {char:"ら",reading:"ra"},{char:"り",reading:"ri"},{char:"る",reading:"ru"},{char:"れ",reading:"re"},{char:"ろ",reading:"ro"},
+  {char:"わ",reading:"wa"},{char:"を",reading:"wo"}
+];
+const HIRA_N_ONLY = [{char:"ん",reading:"n"}];
+
+const HIRA_DAKUTEN = [
+  {char:"が",reading:"ga"},{char:"ぎ",reading:"gi"},{char:"ぐ",reading:"gu"},{char:"げ",reading:"ge"},{char:"ご",reading:"go"},
+  {char:"ざ",reading:"za"},{char:"じ",reading:"ji"},{char:"ず",reading:"zu"},{char:"ぜ",reading:"ze"},{char:"ぞ",reading:"zo"},
+  {char:"だ",reading:"da"},{char:"ぢ",reading:"ji"},{char:"づ",reading:"zu"},{char:"で",reading:"de"},{char:"ど",reading:"do"}
+];
+const HIRA_HANDAKUTEN = [
+  {char:"ぱ",reading:"pa"},{char:"ぴ",reading:"pi"},{char:"ぷ",reading:"pu"},{char:"ぺ",reading:"pe"},{char:"ぽ",reading:"po"}
+];
+const HIRA_SMALL = [
+  {char:"ぁ",reading:"a"},{char:"ぃ",reading:"i"},{char:"ぅ",reading:"u"},{char:"ぇ",reading:"e"},{char:"ぉ",reading:"o"},
+  {char:"ゃ",reading:"ya"},{char:"ゅ",reading:"yu"},{char:"ょ",reading:"yo"},
+  {char:"っ",reading:"(sokuon)"}
+];
+
+const KATA_BASE = [
+  {char:"ア",reading:"a"},{char:"イ",reading:"i"},{char:"ウ",reading:"u"},{char:"エ",reading:"e"},{char:"オ",reading:"o"},
+  {char:"カ",reading:"ka"},{char:"キ",reading:"ki"},{char:"ク",reading:"ku"},{char:"ケ",reading:"ke"},{char:"コ",reading:"ko"},
+  {char:"サ",reading:"sa"},{char:"シ",reading:"shi"},{char:"ス",reading:"su"},{char:"セ",reading:"se"},{char:"ソ",reading:"so"},
+  {char:"タ",reading:"ta"},{char:"チ",reading:"chi"},{char:"ツ",reading:"tsu"},{char:"テ",reading:"te"},{char:"ト",reading:"to"},
+  {char:"ナ",reading:"na"},{char:"ニ",reading:"ni"},{char:"ヌ",reading:"nu"},{char:"ネ",reading:"ne"},{char:"ノ",reading:"no"},
+  {char:"ハ",reading:"ha"},{char:"ヒ",reading:"hi"},{char:"フ",reading:"fu"},{char:"ヘ",reading:"he"},{char:"ホ",reading:"ho"},
+  {char:"マ",reading:"ma"},{char:"ミ",reading:"mi"},{char:"ム",reading:"mu"},{char:"メ",reading:"me"},{char:"モ",reading:"mo"},
+  {char:"ヤ",reading:"ya"},{char:"ユ",reading:"yu"},{char:"ヨ",reading:"yo"},
+  {char:"ラ",reading:"ra"},{char:"リ",reading:"ri"},{char:"ル",reading:"ru"},{char:"レ",reading:"re"},{char:"ロ",reading:"ro"},
+  {char:"ワ",reading:"wa"},{char:"ヲ",reading:"wo"}
+];
+const KATA_N_ONLY = [{char:"ン",reading:"n"}];
+
+const KATA_DAKUTEN = [
+  {char:"ガ",reading:"ga"},{char:"ギ",reading:"gi"},{char:"グ",reading:"gu"},{char:"ゲ",reading:"ge"},{char:"ゴ",reading:"go"},
+  {char:"ザ",reading:"za"},{char:"ジ",reading:"ji"},{char:"ズ",reading:"zu"},{char:"ゼ",reading:"ze"},{char:"ゾ",reading:"zo"},
+  {char:"ダ",reading:"da"},{char:"ヂ",reading:"ji"},{char:"ヅ",reading:"zu"},{char:"デ",reading:"de"},{char:"ド",reading:"do"},
+  {char:"ヴ",reading:"vu"}
+];
+const KATA_HANDAKUTEN = [
+  {char:"パ",reading:"pa"},{char:"ピ",reading:"pi"},{char:"プ",reading:"pu"},{char:"ペ",reading:"pe"},{char:"ポ",reading:"po"}
+];
+const KATA_SMALL = [
+  {char:"ァ",reading:"a"},{char:"ィ",reading:"i"},{char:"ゥ",reading:"u"},{char:"ェ",reading:"e"},{char:"ォ",reading:"o"},
+  {char:"ャ",reading:"ya"},{char:"ュ",reading:"yu"},{char:"ョ",reading:"yo"},
+  {char:"ッ",reading:"(sokuon)"}
+];
+
+const KATA_MISC = [
+  {char:"ウァ",reading:"wa"}, {char:"ウィ",reading:"wi"}, {char:"ウェ",reading:"we"}, {char:"ウォ",reading:"wo"},
+  {char:"ファ",reading:"fa"}, {char:"フィ",reading:"fi"}, {char:"フェ",reading:"fe"}, {char:"フォ",reading:"fo"}, {char:"フュ",reading:"fyu"},
+  {char:"シェ",reading:"she"}, {char:"ジェ",reading:"je"}, {char:"チェ",reading:"che"},
+  {char:"ティ",reading:"ti"}, {char:"ディ",reading:"di"}, {char:"トゥ",reading:"tu"}, {char:"ドゥ",reading:"du"},
+  {char:"テュ",reading:"tyu"}, {char:"デュ",reading:"dyu"},
+  {char:"ツァ",reading:"tsa"}, {char:"ツィ",reading:"tsi"}, {char:"ツェ",reading:"tse"}, {char:"ツォ",reading:"tso"},
+  {char:"クァ",reading:"kwa"}, {char:"クィ",reading:"kwi"}, {char:"クェ",reading:"kwe"}, {char:"クォ",reading:"kwo"},
+  {char:"ヴァ",reading:"va"}, {char:"ヴィ",reading:"vi"}, {char:"ヴェ",reading:"ve"}, {char:"ヴォ",reading:"vo"}, {char:"ヴュ",reading:"vyu"},
+  {char:"スィ",reading:"si"}, {char:"ズィ",reading:"zi"}
+];
+
+const CHAPTERS = {
+  hiragana: { name:"Chapter 1: Hiragana", kind:"kana" },
+  katakana: { name:"Chapter 2: Katakana", kind:"kana" },
+};
+
+function yoonCombos(script){
+  const base = (script==='hiragana')
+    ? [{k:"き",r:"ky"},{k:"ぎ",r:"gy"},{k:"し",r:"sh"},{k:"じ",r:"j"},{k:"ち",r:"ch"},{k:"に",r:"ny"},{k:"ひ",r:"hy"},{k:"び",r:"by"},{k:"ぴ",r:"py"},{k:"み",r:"my"},{k:"り",r:"ry"}]
+    : [{k:"キ",r:"ky"},{k:"ギ",r:"gy"},{k:"シ",r:"sh"},{k:"ジ",r:"j"},{k:"チ",r:"ch"},{k:"ニ",r:"ny"},{k:"ヒ",r:"hy"},{k:"ビ",r:"by"},{k:"ピ",r:"py"},{k:"ミ",r:"my"},{k:"リ",r:"ry"}];
+
+  const small = (script==='hiragana') ? {ya:"ゃ",yu:"ゅ",yo:"ょ"} : {ya:"ャ",yu:"ュ",yo:"ョ"};
+  const table = [];
+  base.forEach(b=>{
+    table.push({char:b.k+small.ya, reading:b.r+"a"});
+    table.push({char:b.k+small.yu, reading:b.r+"u"});
+    table.push({char:b.k+small.yo, reading:b.r+"o"});
+  });
+  return table;
+}
+
+/* =========================
+   2) STATE + ELEMENTS
+   ========================= */
+let currentChapterId = null;
+
+/* Trace state */
+let strokeIndex = 0, strokeOrder = [];
+let refVisible = false;
+let overlayVisible = false;
+
+/* Flash state */
+let flashIndex = 0, firstPassQueue = [], firstPassPtr = 0, firstPassDone = false;
+
+/* Elements */
+const scrChapters = document.getElementById('screen-chapters');
+const scrUnits    = document.getElementById('screen-units');
+const scrLesson   = document.getElementById('screen-lesson');
+const scrStroke   = document.getElementById('screen-stroke');
+const scrFlash    = document.getElementById('screen-flash');
+
+const chaptersList    = document.getElementById('chapters-list');
+const backToChapters  = document.getElementById('backToChapters');
+const unitDeckLabel   = document.getElementById('unitDeckLabel');
+
+const openUnitLesson  = document.getElementById('openUnitLesson');
+const openUnitStroke  = document.getElementById('openUnitStroke');
+const openUnitFlash   = document.getElementById('openUnitFlash');
+
+/* Lesson UI */
+const lessonDeckLabel = document.getElementById('lessonDeckLabel');
+const lessonContainer = document.getElementById('lessonContainer');
+const lessonInfo      = document.getElementById('lessonInfo');
+const backToUnits0    = document.getElementById('backToUnits0');
+const toggleRomaji    = document.getElementById('toggleRomaji');
+
+/* Trace UI */
+const strokeDeckLabel = document.getElementById('strokeDeckLabel');
+const strokeCounter   = document.getElementById('strokeCounter');
+const strokeChar      = document.getElementById('strokeChar');
+const strokeReading   = document.getElementById('strokeReading');
+const strokePrev      = document.getElementById('strokePrev');
+const strokeNext      = document.getElementById('strokeNext');
+
+const toggleGuide   = document.getElementById('toggleGuide');
+const toggleOverlay = document.getElementById('toggleOverlay');
+
+const guidePanel  = document.getElementById('guidePanel');
+const guideWrap   = document.getElementById('guideWrap');
+const replayAnim  = document.getElementById('replayAnim');
+
+const pad       = document.getElementById('pad');
+const overlayChar = document.getElementById('overlayChar');
+const clearPad  = document.getElementById('clearPad');
+
+/* Flash UI */
+const flashDeckLabel = document.getElementById('flashDeckLabel');
+const flashCounter   = document.getElementById('flashCounter');
+const flashChar      = document.getElementById('flashChar');
+const flashReading   = document.getElementById('flashReading');
+const flashShow      = document.getElementById('flashShow');
+const flashWrong     = document.getElementById('flashWrong');
+const flashRight     = document.getElementById('flashRight');
+const flashSpeak     = document.getElementById('flashSpeak');
+
+/* =========================
+   3) HELPERS
+   ========================= */
+function chapterName(){ return CHAPTERS[currentChapterId].name }
+function showScreen(el){ [scrChapters,scrUnits,scrLesson,scrStroke,scrFlash].forEach(s=>s.classList.remove('show')); el.classList.add('show'); }
+function shuffle(arr){ const a=arr.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; }
+
+/* Speech (TTS) */
+function speak(text, lang="ja-JP"){
+  try{
+    const u = new SpeechSynthesisUtterance(text);
+    const vs = speechSynthesis.getVoices();
+    const jp = vs.find(v=>/ja|Japanese/i.test(v.lang||v.name));
+    if(jp) u.voice = jp;
+    u.lang = jp?.lang || "ja-JP";
+    u.rate = 0.9; u.pitch = 1.0;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+/* HiDPI canvas */
+function scaleCanvas(c){
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  const cssW = c.getAttribute('width')|0, cssH = c.getAttribute('height')|0;
+  c.width = cssW * dpr; c.height = cssH * dpr;
+  c.style.width = cssW + "px"; c.style.height = cssH + "px";
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  return ctx;
+}
+const padCtx = scaleCanvas(pad);
+
+/* =========================
+   4) AnimCJK stroke-order (with SW caching)
+   ========================= */
+const REF_CACHE = new Map();
+async function fetchKanaSVG(char){
+  const code = char.codePointAt(0);
+  const url  = `https://raw.githubusercontent.com/parsimonhi/animCJK/master/svgsJaKana/${code}.svg`;
+  if(REF_CACHE.has(code)) return REF_CACHE.get(code);
+  try{
+    const res = await fetch(url, { cache:'force-cache' }); // SW will cache after first load
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const svgText = await res.text();
+    REF_CACHE.set(code, svgText);
+    return svgText;
+  }catch(e){
+    REF_CACHE.set(code, null);
+    return null;
+  }
+}
+function restartAnim(svgEl){
+  const clone = svgEl.cloneNode(true);
+  svgEl.replaceWith(clone);
+  return clone;
+}
+
+/* =========================
+   5) LESSON RENDERING
+   ========================= */
+let romajiOn = true;
+let lessonFilter = "all";
+
+function buildSection(title, items){
+  const wrap = document.createElement('div');
+  const h = document.createElement('div'); h.className = 'sectionTitle'; h.textContent = title;
+  const grid = document.createElement('div'); grid.className='grid';
+  items.forEach(it=>{
+    const cell = document.createElement('div'); cell.className='cell';
+    const c = document.createElement('div'); c.className='c'; c.textContent = it.char;
+    const r = document.createElement('div'); r.className='r'; r.textContent = romajiOn ? (it.reading||"") : "";
+    const row2 = document.createElement('div'); row2.className='row2';
+    const btn = document.createElement('button'); btn.className='pill'; btn.textContent='🔊';
+    btn.title = 'Play audio'; btn.onclick = ()=>speak(it.char);
+    row2.appendChild(btn);
+    cell.appendChild(c); cell.appendChild(r); cell.appendChild(row2);
+    grid.appendChild(cell);
+  });
+  wrap.appendChild(h); wrap.appendChild(grid);
+  return wrap;
+}
+
+function lessonData(script){
+  if(script==='hiragana'){
+    return {
+      base:[...HIRA_BASE, ...HIRA_N_ONLY],
+      dakuten:HIRA_DAKUTEN,
+      handakuten:HIRA_HANDAKUTEN,
+      small:[...HIRA_SMALL, ...yoonCombos('hiragana')],
+      misc:[]
+    };
+  }else{
+    const dakutenForLesson = KATA_DAKUTEN.filter(it => it.char !== "ヴ");
+    return {
+      base:[...KATA_BASE, ...KATA_N_ONLY],
+      dakuten:dakutenForLesson,
+      handakuten:KATA_HANDAKUTEN,
+      small:[...KATA_SMALL, ...yoonCombos('katakana')],
+      misc:[...KATA_MISC]
+    };
+  }
+}
+
+function makeInfoCard(title, desc, examples){
+  const card = document.createElement('div'); card.className = 'infoCard';
+  const t = document.createElement('div'); t.className = 'infoTitle'; t.textContent = title;
+  const d = document.createElement('div'); d.className = 'infoText'; d.textContent = desc;
+  const ex = document.createElement('div'); ex.className = 'examples';
+  examples.forEach(({kana, roma, audio})=>{
+    const row = document.createElement('div'); row.className='exampleRow';
+    const k = document.createElement('div'); k.className='exKana mono'; k.textContent = kana;
+    const r = document.createElement('div'); r.className='exRoma mono'; r.textContent = romajiOn ? (roma || "") : "";
+    row.appendChild(k); row.appendChild(r);
+    if(audio){
+      const b = document.createElement('button'); b.className='pill'; b.textContent='🔊';
+      b.title='Play audio'; b.onclick = ()=>speak(kana);
+      row.appendChild(b);
+    }
+    ex.appendChild(row);
+  });
+  card.appendChild(t); card.appendChild(d); card.appendChild(ex);
+  return card;
+}
+
+function infoCharts(script){
+  const grid = document.createElement('div'); grid.className='infoGrid';
+
+  if(script==='hiragana'){
+    grid.appendChild(makeInfoCard(
+      "Long vowels (Hiragana)",
+      "Long vowels are often written with う after お/う, and い after え/い. Read them as a single long vowel.",
+      [
+        {kana:"ああ", roma:"ā", audio:true},
+        {kana:"いい", roma:"ī", audio:true},
+        {kana:"うう", roma:"ū", audio:true},
+        {kana:"えい", roma:"ē (ei)", audio:true},
+        {kana:"おう", roma:"ō (ou)", audio:true}
+      ]
+    ));
+    grid.appendChild(makeInfoCard(
+      "Sokuon っ (small tsu)",
+      "Small っ marks a short pause and doubles the next consonant.",
+      [
+        {kana:"っか", roma:"kka", audio:true},
+        {kana:"けっか", roma:"kekka", audio:true},
+        {kana:"っさ", roma:"ssa", audio:true},
+        {kana:"まっすぐ", roma:"massugu", audio:true},
+        {kana:"った", roma:"tta", audio:true},
+        {kana:"きって", roma:"kitte", audio:true},
+        {kana:"っぱ", roma:"ppa", audio:true},
+        {kana:"きっぷ", roma:"kippu", audio:true}
+      ]
+    ));
+    grid.appendChild(makeInfoCard(
+      "ん (N sound)",
+      "Pronounced like “m” before b/m/p; “n” elsewhere.",
+      [
+        {kana:"しんぶん", roma:"shinbun (before b → m)", audio:true},
+        {kana:"しんまい", roma:"shinmai (before m → m)", audio:true},
+        {kana:"せんぱい", roma:"senpai (before p → m)", audio:true},
+        {kana:"かんじ",   roma:"kanji (elsewhere → n)", audio:true}
+      ]
+    ));
+    grid.appendChild(makeInfoCard(
+      "Particles: pronunciation",
+      "When used as particles, these are pronounced differently:",
+      [
+        {kana:"は → wa", roma:"topic particle は = wa", audio:false},
+        {kana:"へ → e",  roma:"direction particle へ = e", audio:false},
+        {kana:"を → o",  roma:"object particle を = o", audio:false}
+      ]
+    ));
+  } else {
+    grid.appendChild(makeInfoCard(
+      "Long vowels (Katakana)",
+      "Use the long mark ー after a syllable to hold the vowel sound.",
+      [
+        {kana:"アー", roma:"ā", audio:true},
+        {kana:"イー", roma:"ī", audio:true},
+        {kana:"ウー", roma:"ū", audio:true},
+        {kana:"エー", roma:"ē", audio:true},
+        {kana:"オー", roma:"ō", audio:true}
+      ]
+    ));
+    grid.appendChild(makeInfoCard(
+      "Sokuon ッ (small tsu)",
+      "Small ッ marks a short pause and doubles the next consonant.",
+      [
+        {kana:"ッカ", roma:"kka", audio:true},
+        {kana:"サッカー", roma:"sakkā", audio:true},
+        {kana:"ッサ", roma:"ssa", audio:true},
+        {kana:"パッセージ", roma:"passēji", audio:true},
+        {kana:"ッタ", roma:"tta", audio:true},
+        {kana:"バッテリー", roma:"batterī", audio:true},
+        {kana:"ッパ", roma:"ppa", audio:true},
+        {kana:"カップ", roma:"kappu", audio:true}
+      ]
+    ));
+    grid.appendChild(makeInfoCard(
+      "ン (N sound)",
+      "Pronounced like “m” before b/m/p; “n” elsewhere.",
+      [
+        {kana:"シンブン", roma:"shinbun (before b → m)", audio:true},
+        {kana:"シンマイ", roma:"shinmai (before m → m)", audio:true},
+        {kana:"センパイ", roma:"senpai (before p → m)", audio:true},
+        {kana:"カンジ",   roma:"kanji (elsewhere → n)", audio:true}
+      ]
+    ));
+  }
+
+  const wrap = document.createElement('div');
+  const title = document.createElement('div');
+  title.className = 'sectionTitle';
+  title.textContent = 'Notes & Examples';
+  wrap.appendChild(title);
+  wrap.appendChild(grid);
+  return wrap;
+}
+
+function renderLesson(){
+  lessonDeckLabel.textContent = chapterName() + ' — Unit 1.1';
+  lessonContainer.innerHTML = "";
+  lessonInfo.innerHTML = "";
+  const data = lessonData(currentChapterId);
+
+  const filters = (lessonFilter==='all')
+    ? ['base','dakuten','handakuten','small', ...(currentChapterId==='katakana' ? ['misc'] : [])]
+    : [lessonFilter];
+
+  filters.forEach(f=>{
+    const titleMap = {base:'Base', dakuten:'Dakuten', handakuten:'Handakuten', small:'Small + Yōon', misc:'Miscellaneous'};
+    if(f==='misc' && currentChapterId!=='katakana') return;
+    lessonContainer.appendChild(buildSection(titleMap[f], data[f]));
+  });
+  lessonInfo.appendChild(infoCharts(currentChapterId));
+}
+
+/* =========================
+   6) TRACE (Unit 1.2 / 2.2)
+   ========================= */
+function practiceDeck(){
+  if(currentChapterId==='hiragana'){
+    return [...HIRA_BASE, ...HIRA_DAKUTEN, ...HIRA_HANDAKUTEN];
+  }else{
+    return [...KATA_BASE, ...KATA_DAKUTEN, ...KATA_HANDAKUTEN];
+  }
+}
+function strokeSetup(order='ordered'){
+  const d = practiceDeck();
+  strokeOrder = Array.from({length:d.length}, (_,i)=>i);
+  if(order==='shuffled') strokeOrder = shuffle(strokeOrder);
+  strokeIndex = 0;
+  padCtx.clearRect(0,0,pad.width,pad.height);
+}
+function renderOverlay(ch){
+  overlayChar.textContent = ch;
+  overlayChar.classList.toggle('hidden', !overlayVisible);
+}
+async function renderGuide(ch){
+  guideWrap.innerHTML = '<div class="tiny muted">Loading…</div>';
+  const svgText = await fetchKanaSVG(ch);
+  if(!svgText){ guideWrap.innerHTML = '<div class="tiny muted">Offline or missing reference</div>'; return; }
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(svgText, "image/svg+xml");
+  let svg = doc.documentElement;
+  svg.setAttribute('width','100%'); svg.setAttribute('height','100%');
+  guideWrap.innerHTML = ""; guideWrap.appendChild(svg);
+  replayAnim.onclick = () => { svg = restartAnim(svg); };
+}
+function renderStroke(){
+  const d = practiceDeck(); const i = strokeOrder[strokeIndex]; const item = d[i];
+  strokeDeckLabel.textContent = chapterName() + ' — Unit 1.2';
+  strokeCounter.textContent = `${strokeIndex+1} / ${d.length}`;
+  strokeChar.textContent = item.char;
+  strokeReading.textContent = item.reading ?? "";
+  renderOverlay(item.char);
+  if(refVisible){ guidePanel.classList.remove('hidden'); renderGuide(item.char); }
+  else { guidePanel.classList.add('hidden'); }
+}
+function strokeNextItem(){ if(strokeIndex < strokeOrder.length-1){ strokeIndex++; padCtx.clearRect(0,0,pad.width,pad.height); renderStroke(); } }
+function strokePrevItem(){ if(strokeIndex > 0){ strokeIndex--; padCtx.clearRect(0,0,pad.width,pad.height); renderStroke(); } }
+
+/* =========================
+   7) FLASHCARDS (Unit 1.3 / 2.3)
+   ========================= */
+const STORE_KEY = "jp-trainer-v1";
+function loadStore(){ try{ return JSON.parse(localStorage.getItem(STORE_KEY))||{} }catch{ return {} } }
+function saveStore(obj){ localStorage.setItem(STORE_KEY, JSON.stringify(obj)) }
+function ensureRecord(store, id){ if(!store[id]) store[id]={ box:3 }; return store[id]; }
+function idFor(item){ return currentChapterId + ":" + item.char }
+
+function flashSetup(){
+  const n = practiceDeck().length;
+  firstPassQueue = shuffle(Array.from({length:n},(_,i)=>i));
+  firstPassPtr = 0; firstPassDone = false;
+  flashIndex = firstPassQueue[firstPassPtr];
+}
+function renderFlash(){
+  const d = practiceDeck(); const item = d[flashIndex];
+  flashDeckLabel.textContent = chapterName() + ' — Unit 1.3';
+  flashCounter.textContent = `${(firstPassDone? '∞' : (firstPassPtr+1))} / ${d.length}`;
+  flashChar.textContent = item.char;
+  flashReading.textContent = item.reading ?? "";
+  flashReading.classList.add('hidden');
+  flashShow.textContent = 'Show reading';
+}
+function weightedPick(){
+  const d = practiceDeck(), store = loadStore();
+  const weights = d.map(it => Math.max(1, 6 - (ensureRecord(store, idFor(it)).box||3)));
+  const total = weights.reduce((a,b)=>a+b,0);
+  let r = Math.random()*total;
+  for(let i=0;i<weights.length;i++){ if(r<weights[i]) return i; r-=weights[i]; }
+  return 0;
+}
+function grade(good){
+  const d = practiceDeck(); const item = d[flashIndex];
+  const store = loadStore(); const rec = ensureRecord(store, idFor(item));
+  if(good){ rec.box = Math.min(5, (rec.box||3)+1); } else { rec.box = 1; }
+  saveStore(store);
+  if(!firstPassDone){
+    firstPassPtr++;
+    if(firstPassPtr < firstPassQueue.length){ flashIndex = firstPassQueue[firstPassPtr]; }
+    else { firstPassDone = true; flashIndex = weightedPick(); }
+  } else {
+    let next = weightedPick();
+    for(let tries=0; tries<5 && next===flashIndex; tries++) next = weightedPick();
+    flashIndex = next;
+  }
+  renderFlash();
+}
+
+/* =========================
+   8) EVENTS + INIT
+   ========================= */
+function renderChapters(){
+  chaptersList.innerHTML = '';
+  Object.entries(CHAPTERS).forEach(([id,info])=>{
+    const btn=document.createElement('button');
+    btn.textContent = info.name;
+    btn.className = '';
+    btn.addEventListener('click', ()=>{ currentChapterId=id; unitDeckLabel.textContent=info.name; showScreen(scrUnits); });
+    chaptersList.appendChild(btn);
+  });
+}
+renderChapters();
+
+/* Navigation */
+backToChapters.addEventListener('click', ()=> showScreen(scrChapters));
+
+openUnitLesson.addEventListener('click', ()=>{
+  document.querySelectorAll('#screen-lesson .pill[data-filter]').forEach(b=>b.classList.remove('active'));
+  document.querySelector('#screen-lesson .pill[data-filter="all"]').classList.add('active');
+  lessonFilter = "all";
+  lessonDeckLabel.textContent = chapterName();
+  showScreen(scrLesson);
+  renderLesson();
+});
+backToUnits0.addEventListener('click', ()=> showScreen(scrUnits));
+
+openUnitStroke.addEventListener('click', ()=>{ strokeSetup('ordered'); showScreen(scrStroke); renderStroke(); });
+document.getElementById('backToUnits1').addEventListener('click', ()=> showScreen(scrUnits));
+strokeNext.addEventListener('click', strokeNextItem);
+strokePrev.addEventListener('click', strokePrevItem);
+toggleGuide.addEventListener('click', ()=>{
+  refVisible = !refVisible;
+  toggleGuide.textContent = `Guide: ${refVisible ? 'On' : 'Off'}`;
+  renderStroke();
+});
+toggleOverlay.addEventListener('click', ()=>{
+  overlayVisible = !overlayVisible;
+  toggleOverlay.textContent = `Overlay: ${overlayVisible ? 'On' : 'Off'}`;
+  renderStroke();
+});
+clearPad.addEventListener('click', ()=> padCtx.clearRect(0,0,pad.width,pad.height));
+
+openUnitFlash.addEventListener('click',  ()=>{ flashSetup(); showScreen(scrFlash); renderFlash(); });
+document.getElementById('backToUnits2').addEventListener('click', ()=> showScreen(scrUnits));
+
+/* Lesson filters + romaji toggle */
+document.querySelectorAll('#screen-lesson .pill[data-filter]').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('#screen-lesson .pill[data-filter]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    lessonFilter = btn.getAttribute('data-filter');
+    renderLesson();
+  });
+});
+toggleRomaji.addEventListener('click', ()=>{
+  romajiOn = !romajiOn;
+  toggleRomaji.textContent = `Romaji: ${romajiOn? 'On':'Off'}`;
+  renderLesson();
+});
+
+/* Drawing (mouse + touch) */
+let drawing=false, last=null;
+function pos(e){ const r=pad.getBoundingClientRect(); const x=e.touches?e.touches[0].clientX:e.clientX; const y=e.touches?e.touches[0].clientY:e.clientY; return {x:x-r.left, y:y-r.top}; }
+function startDraw(e){ drawing=true; last=pos(e); e.preventDefault(); }
+function moveDraw(e){ if(!drawing) return; const p=pos(e); padCtx.lineWidth=6; padCtx.lineCap='round'; padCtx.strokeStyle='#333'; padCtx.beginPath(); padCtx.moveTo(last.x,last.y); padCtx.lineTo(p.x,p.y); padCtx.stroke(); last=p; e.preventDefault(); }
+function endDraw(e){ drawing=false; last=null; e && e.preventDefault(); }
+pad.addEventListener('mousedown', startDraw);
+pad.addEventListener('mousemove', moveDraw);
+window.addEventListener('mouseup', endDraw);
+pad.addEventListener('touchstart', startDraw, {passive:false});
+pad.addEventListener('touchmove',  moveDraw,  {passive:false});
+pad.addEventListener('touchend',   endDraw,   {passive:false});
+
+/* Flash buttons + audio */
+flashShow.onclick = () => {
+  if (flashReading.classList.contains('hidden')) {
+    flashReading.classList.remove('hidden');
+    flashShow.textContent = 'Hide reading';
+  } else {
+    flashReading.classList.add('hidden');
+    flashShow.textContent = 'Show reading';
+  }
+};
+flashRight.onclick = () => grade(true);
+flashWrong.onclick = () => grade(false);
+flashSpeak.onclick = () => {
+  const d = practiceDeck(); const item = d[flashIndex];
+  speak(item.char);
+};
+
+/* ===== Service worker registration (for offline-after-first-view) ===== */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(console.error);
+}
+</script>
+</body>
+</html>

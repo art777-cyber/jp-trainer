@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<title>Chapter 2 — JP App</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root{
+    --bg:#0f172a; --surface:#0b1220; --card:#111827; --ink:#e5e7eb; --muted:#9aa5b1; --accent:#38bdf8;
+    --good:#10b981; --bad:#ef4444; --border:#1e293b; --dim:#6b7280;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif}
+  .wrap{max-width:1040px;margin:0 auto;padding:18px}
+  h1{font-size:22px;margin:6px 0 12px}
+  h2{font-size:18px;margin:10px 0 8px}
+  h3{font-size:16px;margin:8px 0}
+  .grid-menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:10px 0 6px}
+  .btn, .tile{background:var(--card);border:1px solid var(--border);color:var(--ink);padding:10px 12px;border-radius:12px;cursor:pointer}
+  .btn:focus{outline:2px solid var(--accent)}
+  .tile:hover{outline:2px solid var(--accent)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .spacer{flex:1}
+  .pill{font-size:12px;color:var(--muted);border:1px solid var(--border);padding:2px 8px;border-radius:999px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px}
+  .hr{height:1px;background:var(--border);margin:14px 0}
+  .big{font-size:40px;line-height:1.15}
+  .kana{font-size:38px}
+  .romaji{font-size:14px;color:var(--muted)}
+  .meaning{font-weight:600}
+  .center{display:flex;justify-content:center}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .btn.primary{outline:2px solid var(--accent)}
+  .btn.good{outline:2px solid var(--good)}
+  .btn.bad{outline:2px solid var(--bad)}
+  .nav{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+  .hidden{display:none !important}
+  .jp{font-size:20px}
+  .en{font-size:14px;color:var(--muted)}
+
+  /* === U2.1 layout === */
+  .u21-top { display:flex; gap:14px; align-items:flex-start; }
+  .u21-big { font-size:64px; line-height:1; padding:4px 10px; border-radius:12px; background:var(--surface); border:1px solid var(--border);
+            font-family: "Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo","Noto Sans JP",system-ui; }
+  .u21-meta { display:grid; gap:6px; }
+  .u21-row label { display:inline-block; min-width:80px; color:var(--muted); }
+  .u21-row .val { font-weight:600; }
+
+  .gridbox { position:relative; width:100%; background:var(--surface); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+  .gridbox canvas { display:block; width:100%; height:auto; }
+  .ghost { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; user-select:none; line-height:1; font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo","Noto Sans JP",sans-serif; color:#ffffff66; font-weight:800; letter-spacing:-0.04em; }
+  .u21-workrow { display:grid; grid-template-columns: repeat(auto-fit, minmax(320px,1fr)); gap:12px; align-items:stretch; }
+  .u21-panel { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:12px; }
+  .strokebox { position:relative; width:100%; height:320px; margin:0 auto; background:var(--surface); border:1px solid var(--border); border-radius:12px; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .strokebox svg { width:100%; height:100%; display:block; }
+  .u21-credit { margin-top:10px; padding:8px 10px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="nav">
+    <button class="btn hidden" id="backBtn">← Back</button>
+    <div class="spacer"></div>
+    <div class="pill" id="crumbs">Home</div>
+  </div>
+
+  <section id="screenHome">
+    <h1>Chapter 2 — Vocabulary • Kanji • Grammar</h1>
+    <div class="grid-menu">
+      <div class="tile" data-go="screenUnit1"><h3>Unit 1 — Vocabulary</h3></div>
+      <div class="tile" data-go="screenUnit2"><h3>Unit 2 — Kanji</h3></div>
+      <div class="tile" data-go="screenUnit3"><h3>Unit 3 — Grammar</h3></div>
+    </div>
+  </section>
+
+  <section id="screenUnit1" class="hidden">
+    <h2>Unit 1 — Vocabulary</h2>
+    <div class="grid-menu">
+      <div class="tile" data-go="u11Learn"><strong>1.1 Learn</strong></div>
+      <div class="tile" data-go="u12Quiz"><strong>1.2 Practice</strong></div>
+    </div>
+  </section>
+
+  <section id="screenUnit2" class="hidden">
+    <h2>Unit 2 — Kanji</h2>
+    <div class="grid-menu">
+      <div class="tile" data-go="u21Learn"><strong>2.1 Learn</strong></div>
+      <div class="tile" data-go="u22Quiz"><strong>2.2 Practice</strong></div>
+    </div>
+  </section>
+
+  <section id="screenUnit3" class="hidden">
+    <h2>Unit 3 — Grammar</h2>
+    <div class="grid-menu">
+      <div class="tile" data-go="u3Content"><strong>View Grammar & Sentences</strong></div>
+    </div>
+  </section>
+
+  <section id="u11Learn" class="hidden">
+    <h2>Unit 1 — Subunit 1.1 Learn</h2>
+    <div class="controls">
+      <button class="btn" id="shuffleU1">Shuffle</button>
+      <div class="spacer"></div>
+      <div class="counter" id="u1Count">1 / …</div>
+    </div>
+    <div class="card center" id="u1LearnCard"></div>
+    <div class="controls center">
+      <button class="btn" id="prevU1">◀ Prev</button>
+      <button class="btn" id="nextU1">Next ▶</button>
+    </div>
+  </section>
+
+  <section id="u12Quiz" class="hidden">
+    <h2>Unit 1 — Subunit 1.2 Practice</h2>
+    <div class="controls">
+      <button class="btn primary" id="u1ModeKana">Kana → Meaning</button>
+      <button class="btn" id="u1ModeMeaning">Meaning → Kana</button>
+      <button class="btn" id="u1Restart">Restart</button>
+      <div class="spacer"></div>
+      <div class="counter" id="u1Stats">0% • 0 seen</div>
+    </div>
+    <div class="card center">
+      <div style="text-align:center;max-width:520px;margin:auto">
+        <div id="u1QuizFront" class="big" style="min-height:56px;"></div>
+        <div id="u1QuizControls" class="controls center">
+          <button class="btn" id="u1Show">Show Answer</button>
+          <button class="btn good" id="u1Correct">Correct (→)</button>
+          <button class="btn bad" id="u1Wrong">Wrong (←)</button>
+        </div>
+        <div class="counter" id="u1Reveal"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="u21Learn" class="hidden">
+    <h2>Unit 2 — Subunit 2.1 Learn (Kanji Card)</h2>
+    <div class="card" style="margin-bottom:12px">
+      <div class="u21-top">
+        <div class="u21-big" id="u21TopKanji">山</div>
+        <div class="u21-meta">
+          <div class="u21-row"><label>Kanji:</label> <span class="val" id="u21TopWord">山</span></div>
+          <div class="u21-row"><label>Meaning:</label> <span class="val" id="u21TopMeaning">mountain</span></div>
+          <div class="u21-row"><label>Reading:</label> <span class="val" id="u21TopReading">やま, さん</span></div>
+        </div>
+        <div class="spacer"></div>
+        <div class="pill" id="u21Counter">1 / 3</div>
+      </div>
+    </div>
+
+    <div class="u21-workrow">
+      <div class="u21-panel">
+        <strong>Stroke Order</strong>
+        <div class="strokebox">
+          <div id="u21StrokeBox" aria-label="Stroke order animation"></div>
+        </div>
+      </div>
+      <div class="u21-panel">
+        <div class="row" style="margin-bottom:8px;">
+          <strong>Practice Grid</strong>
+          <div class="spacer"></div>
+          <label class="row"><input type="checkbox" id="u21RefToggle" checked> <span>Show Reference</span></label>
+          <button class="btn" id="u21Clear">Clear</button>
+        </div>
+        <div class="gridbox" style="height:320px;">
+          <div class="ghost" id="u21Ghost">山</div>
+          <canvas id="u21Canvas" width="320" height="320"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls" style="margin-top:12px">
+      <button class="btn" id="u21Prev">◀ Prev</button>
+      <button class="btn" id="u21Next">Next ▶</button>
+      <div class="spacer"></div>
+      <button class="btn" id="u21Shuffle">Shuffle</button>
+    </div>
+
+    <div class="u21-credit">
+      Stroke order animations © <em>AnimCJK</em> — SVG (kanji/hanzi) under the <em>Arphic Public License</em>.
+    </div>
+  </section>
+
+  <section id="u22Quiz" class="hidden">
+    <h2>Unit 2 — Subunit 2.2 Practice (Readings)</h2>
+    <div class="controls">
+      <button class="btn" id="u2Restart">Restart</button>
+      <div class="spacer"></div>
+      <div class="counter" id="u2Stats">0% • 0 seen</div>
+    </div>
+    <div class="card" style="max-width:560px;margin:auto">
+      <div id="u2QuizFront" class="big" style="min-height:56px;text-align:center;"></div>
+      <div id="u2QuizControls" class="controls center">
+        <button class="btn" id="u2Show">Show Answer</button>
+        <button class="btn good" id="u2Correct">Correct</button>
+        <button class="btn bad" id="u2Wrong">Wrong</button>
+      </div>
+      <div id="u2Reveal" class="counter" style="text-align:center;"></div>
+    </div>
+
+    <div class="card" style="max-width:560px;margin:12px auto 0;">
+      <div class="row" style="margin-bottom:8px">
+        <strong>Practice Writing (from memory)</strong>
+        <div class="spacer"></div>
+        <button class="btn" id="u22Clear">Clear Grid</button>
+      </div>
+      <div class="center">
+        <div class="gridbox" style="width:240px; height:240px;">
+           <canvas id="u22Canvas" width="240" height="240"></canvas>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="u3Content" class="hidden">
+    <h2>Unit 3 — Grammar & Sentences</h2>
+    <div id="gContainer"></div>
+    <div class="hr"></div>
+    <h3>Additional Example Sentences</h3>
+    <div id="bonusBox"></div>
+  </section>
+
+</div>
+
+<script>
+/* NAV */
+const backBtn = document.getElementById('backBtn');
+const crumbs = document.getElementById('crumbs');
+const screens = [
+  'screenHome','screenUnit1','screenUnit2','screenUnit3',
+  'u11Learn','u12Quiz','u21Learn','u22Quiz','u3Content'
+];
+const titles = {
+  screenHome:'Home',
+  screenUnit1:'Unit 1',
+  screenUnit2:'Unit 2',
+  screenUnit3:'Unit 3',
+  u11Learn:'Unit 1 › Learn',
+  u12Quiz:'Unit 1 › Practice',
+  u21Learn:'Unit 2 › Learn',
+  u22Quiz:'Unit 2 › Practice',
+  u3Content:'Unit 3 › Grammar'
+};
+let stack = ['screenHome'];
+function renderNav(){ crumbs.textContent = titles[ stack[stack.length-1] ] || 'Home';
+  backBtn.classList.toggle('hidden', stack.length<=1); }
+function show(id){
+  screens.forEach(s=>document.getElementById(s).classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+  stack.push(id);
+  renderNav();
+}
+function go(id){
+  const cur=stack[stack.length-1];
+  if(cur===id) return;
+  show(id);
+  if(id === 'u21Learn'){
+    requestAnimationFrame(()=>{ showU21Card(); });
+  }
+}
+function back(){
+  if(stack.length<=1) return;
+  stack.pop();
+  screens.forEach(s=>document.getElementById(s).classList.add('hidden'));
+  const id = stack[stack.length-1];
+  document.getElementById(id).classList.remove('hidden');
+  renderNav();
+}
+backBtn.addEventListener('click', back);
+document.querySelectorAll('[data-go]').forEach(el=>el.addEventListener('click', ()=> go(el.getAttribute('data-go'))));
+
+/* HELPERS */
+function el(q){ return document.querySelector(q); }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.random()* (i+1) | 0; [a[i],a[j]]=[a[j],a[i]];} return a; }
+
+/* ========= DATA ========= */
+/* Unit 1 — Vocabulary */
+const vocabU1 = [
+    { kana: "がっこう", meaning: "school" }, { kana: "きょうしつ", meaning: "classroom" },
+    { kana: "クラス", meaning: "class" }, { kana: "しょくどう", meaning: "cafeteria" },
+    { kana: "パン", meaning: "bread" }, { kana: "ぎゅうにゅう", meaning: "milk" },
+    { kana: "にわ", meaning: "garden" }, { kana: "たてもの", meaning: "building" },
+    { kana: "りょう", meaning: "dormitory" }, { kana: "びょういん", meaning: "hospital" },
+    { kana: "ふじさん", meaning: "Mt. Fuji 🗻" }, { kana: "いま", meaning: "now" },
+    { kana: "じむしつ", meaning: "office" }, { kana: "としょしつ", meaning: "library" },
+    { kana: "トイレ", meaning: "toilet" }, { kana: "うち", meaning: "house" },
+    { kana: "ジュース", meaning: "juice" }, { kana: "レストラン", meaning: "restaurant" },
+    { kana: "さかな", meaning: "fish" }, { kana: "スープ", meaning: "soup" },
+    { kana: "かみ", meaning: "paper" }, { kana: "しょっけん", meaning: "meal ticket" },
+    { kana: "やま", meaning: "mountain" }, { kana: "たいいくかん", meaning: "gymnasium" },
+    { kana: "どこ", meaning: "where" }, { kana: "どんな", meaning: "what kind of" },
+    { kana: "なん（じ）", meaning: "what (time)" }, { kana: "いくら", meaning: "how much" },
+    { kana: "ここ", meaning: "here" }, { kana: "そこ", meaning: "there" },
+    { kana: "あそこ", meaning: "over there" }, { kana: "ちいさい", meaning: "small" },
+    { kana: "おおきい", meaning: "big" }, { kana: "たかい", meaning: "high, expensive" },
+    { kana: "やすい", meaning: "cheap" }, { kana: "しろい", meaning: "white" },
+    { kana: "あたらしい", meaning: "new" }, { kana: "ふるい", meaning: "old" },
+    { kana: "あかい", meaning: "red" }, { kana: "ひくい", meaning: "low" },
+    { kana: "くらい", meaning: "dark" }, { kana: "あかるい", meaning: "bright" },
+    { kana: "あおい", meaning: "blue" }, { kana: "くろい", meaning: "black" },
+    { kana: "きいろい", meaning: "yellow" }, { kana: "そして", meaning: "and, then" },
+    { kana: "おはようございます", meaning: "Good morning ☀️" }, { kana: "こんにちは", meaning: "Hello" },
+    { kana: "こんばんは", meaning: "Good evening 🌙" }, { kana: "さようなら", meaning: "Goodbye 👋" }
+];
+
+/* Unit 2 — Kanji */
+const u2KanjiSet = [
+  { word: '山', reading: 'やま', meaning: 'mountain (kun\'yomi)', animChar: '山' },
+  { word: '山', reading: 'さん', meaning: 'mountain (on\'yomi)', animChar: '山' },
+  { word: '白', reading: 'しろ', meaning: 'white', animChar: '白' }
+];
+
+/* Unit 3 — Grammar blocks */
+const grammarBlocks = [
+  { title: "1) (ここ/そこ/あそこ) は [Place] です。", explain: "Identifies a place as 'here,' 'there,' or 'over there.'", examples: [ { jp: "あそこは びょういんです。", en: "That place over there is a hospital." } ] },
+  { title: "2) [Noun] は どこ ですか。", explain: "Asks for the location of a noun.", examples: [ { jp: "きょうしつは どこ ですか。", en: "Where is the classroom?" } ] },
+  { title: "3) [Noun] は いくら ですか。", explain: "Asks for the price of an item.", examples: [ { jp: "この しょっけんは いくら ですか。", en: "How much is this meal ticket?" } ] },
+  { title: "4) [Noun] は [i-adjective] です。", explain: "Describes a noun with a positive adjective.", examples: [ { jp: "ふじ<strong>山</strong>は たかいです。", en: "Mt. Fuji is high/tall." } ] },
+  { title: "5) [Noun] は [i-adj stem] + くないです。", explain: "Describes a noun with a negative adjective. Formation: Remove the final い and add くない.", examples: [ { jp: "この たてものは ひくくないです。", en: "This building is not low." } ] },
+  { title: "6) [i-adjective] [Noun]", explain: "An adjective placed directly before a noun to modify it.", examples: [ { jp: "あたらしい がっこう", en: "a new school" } ] },
+  { title: "7) [i-adjective] [Noun] は ～ です。", explain: "Makes a statement about a noun modified by an adjective.", examples: [ { jp: "あかい パンは やすいです。", en: "The red bread is cheap." } ] },
+  { title: "8) どんな [Noun] ですか。 → [i-adj] [Noun] です。", explain: "Asks 'what kind of noun is it?' and answers with a description.", examples: [ { jp: "どんな レストラン ですか。 → おおきい レストラン です。", en: "What kind of restaurant is it? → It's a big restaurant." } ] },
+  { title: "9) ＿＿＿。そして、＿＿＿。", explain: "Connects two sentences with 'and' or 'and then'.", examples: [ { jp: "ここは しょくどう です。そして、あそこは としょしつ です。", en: "Here is the cafeteria. And over there is the library." } ] },
+  { title: "10) いま なんじ ですか。", explain: "A set phrase to ask for the current time. ⏰", examples: [ { jp: "いま なんじ ですか。", en: "What time is it now?" } ] }
+];
+
+/* Additional Examples */
+const bonusSentences = [
+    { jp: "そこは わたしの うち です。", en: "That place is my house." },
+    { jp: "たいいくかんは あかるいです。", en: "The gym is bright." },
+    { jp: "この ぎゅうにゅうは やすくないです。", en: "This milk is not cheap." },
+    { jp: "どんな スープ ですか。→ きいろい スープ です。", en: "What kind of soup is it? → It's a yellow soup." },
+    { jp: "あおい かみは どこ ですか。", en: "Where is the blue paper?" },
+    { jp: "ふるい りょうは あそこ です。", en: "The old dormitory is over there." },
+    { jp: "ここは クラス です。そして、あそこは トイレ です。", en: "Here is the class. And over there is the restroom." },
+    { jp: "ちいさい にわは くらい です。", en: "The small garden is dark." },
+    { jp: "この くろい さかなは いくら ですか。", en: "How much is this black fish?" }
+];
+
+
+/* ===== Unit 1 Learn/Quiz ===== */
+const u1CardBox = el('#u1LearnCard');
+/* ROMAJI TOGGLE VARIABLE REMOVED */
+const u1Count = el('#u1Count');
+let u1Index = 0;
+let u1Order = vocabU1.map((_,i)=>i);
+function drawU1Learn(){
+  const v = vocabU1[u1Order[u1Index]];
+  /* ROMAJI DIV PERMANENTLY HIDDEN */
+  u1CardBox.innerHTML = `<div class="card" style="min-width:320px;max-width:520px;"><div class="kana" style="text-align:center">${v.kana}</div><div class="romaji" style="text-align:center; display:none;"></div><div class="hr"></div><div class="meaning" style="text-align:center">${v.meaning||''}</div></div>`;
+  u1Count.textContent = (u1Index+1) + " / " + u1Order.length;
+}
+el('#prevU1').addEventListener('click', ()=>{ u1Index = (u1Index-1+u1Order.length)%u1Order.length; drawU1Learn(); });
+el('#nextU1').addEventListener('click', ()=>{ u1Index = (u1Index+1)%u1Order.length; drawU1Learn(); });
+el('#shuffleU1').addEventListener('click', ()=>{ u1Order = shuffle(u1Order); u1Index=0; drawU1Learn(); });
+/* ROMAJI TOGGLE EVENT LISTENER REMOVED */
+
+let u1Mode = 'kanaToMeaning', u1Deck = [], u1Seen = 0, u1CorrectCount = 0;
+function buildU1Deck(){ u1Deck = shuffle(vocabU1.map((v,i)=>({id:i,...v}))); u1Seen=0; u1CorrectCount=0; }
+function u1ShowView(){
+  const controls = el('#u1QuizControls');
+  if (u1Deck.length === 0) {
+      el('#u1QuizFront').textContent = "";
+      el('#u1Reveal').textContent = `Deck complete! Final Score: ${Math.round(100*u1CorrectCount/Math.max(1,u1Seen))}%`;
+      controls.classList.add('hidden');
+      return;
+  }
+  controls.classList.remove('hidden');
+  const v = u1Deck[0];
+  el('#u1QuizFront').textContent = (u1Mode==='kanaToMeaning') ? v.kana : v.meaning;
+  el('#u1Reveal').textContent = '';
+  el('#u1Stats').textContent = (u1Seen?Math.round(100*u1CorrectCount/Math.max(1,u1Seen)):0) + "% • " + u1Seen + " seen";
+}
+function u1RevealAns(){ if (u1Deck.length > 0) { const v = u1Deck[0]; el('#u1Reveal').textContent = (u1Mode==='kanaToMeaning') ? v.meaning : v.kana; }}
+function u1Mark(correct){
+  if (u1Deck.length === 0) return;
+  const v = u1Deck.shift(); u1Seen++;
+  if(correct){ u1CorrectCount++; } else{ u1Deck.splice(Math.min(3, u1Deck.length),0,v); }
+  u1ShowView();
+}
+el('#u1ModeKana').addEventListener('click', ()=>{ u1Mode='kanaToMeaning'; el('#u1ModeKana').classList.add('primary'); el('#u1ModeMeaning').classList.remove('primary'); u1ShowView(); });
+el('#u1ModeMeaning').addEventListener('click', ()=>{ u1Mode='meaningToKana'; el('#u1ModeMeaning').classList.add('primary'); el('#u1ModeKana').classList.remove('primary'); u1ShowView(); });
+el('#u1Restart').addEventListener('click', ()=>{ buildU1Deck(); u1ShowView(); });
+el('#u1Show').addEventListener('click', u1RevealAns);
+el('#u1Correct').addEventListener('click', ()=>u1Mark(true));
+el('#u1Wrong').addEventListener('click', ()=>u1Mark(false));
+
+/* ========= U2.1 — Kanji Learn ========= */
+let u21Deck = u2KanjiSet.map((_,i)=>i);
+let u21Index = 0;
+const u21Canvas = el('#u21Canvas');
+const u21ctx = u21Canvas.getContext('2d');
+const u21RefToggle = el('#u21RefToggle');
+
+function codepointDecimal(ch){ return ch.codePointAt(0).toString(10); }
+async function loadAnimCJK(kanji){
+  const dec = codepointDecimal(kanji);
+  const url = `https://cdn.jsdelivr.net/gh/parsimonhi/animCJK@master/svgsJa/${dec}.svg`;
+  try{
+    const res = await fetch(url);
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    el('#u21StrokeBox').innerHTML = await res.text();
+  }catch(e){
+    el('#u21StrokeBox').innerHTML = `<div style="padding:16px;color:var(--muted)">Stroke diagram unavailable.</div>`;
+  }
+}
+
+function showU21Card(){
+  const c = u2KanjiSet[u21Deck[u21Index]];
+  el('#u21TopKanji').textContent = c.animChar;
+  el('#u21TopWord').textContent = c.word;
+  el('#u21TopMeaning').textContent = c.meaning;
+  el('#u21TopReading').textContent = c.reading;
+  el('#u21Counter').textContent = (u21Index+1) + " / " + u21Deck.length;
+  loadAnimCJK(c.animChar);
+ 
+  const ghost = el('#u21Ghost');
+  ghost.textContent = c.animChar;
+  ghost.style.display = u21RefToggle.checked ? 'flex' : 'none';
+  const box = ghost.parentElement.getBoundingClientRect();
+  const base = Math.min(box.width, box.height);
+  ghost.style.fontSize = Math.max(24, Math.floor(base * 0.85)) + 'px';
+  drawPracticeGrid(u21ctx, u21Canvas);
+}
+
+function drawPracticeGrid(ctx, canvas){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle="#233046"; ctx.lineWidth=1;
+  const step = canvas.width / 10;
+  for(let i=step; i<canvas.width; i+=step){ ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i,canvas.height); ctx.stroke(); }
+  for(let i=step; i<canvas.height; i+=step){ ctx.beginPath(); ctx.moveTo(0,i); ctx.lineTo(canvas.width,i); ctx.stroke(); }
+}
+
+function setupCanvas(canvas, context){
+    let drawing=false, last=null;
+    function getPos(e){ const r=canvas.getBoundingClientRect(); return {x:(e.touches?e.touches[0].clientX:e.clientX)-r.left, y:(e.touches?e.touches[0].clientY:e.clientY)-r.top}; }
+    function start(e){ drawing=true; last=getPos(e); e.preventDefault(); }
+    function move(e){ if(!drawing) return; const p=getPos(e); context.strokeStyle="#93c5fd"; context.lineWidth=4; context.lineCap="round"; context.beginPath(); context.moveTo(last.x,last.y); context.lineTo(p.x,p.y); context.stroke(); last=p; e.preventDefault(); }
+    function end(){ drawing=false; last=null; }
+    canvas.addEventListener('mousedown',start); canvas.addEventListener('mousemove',move); window.addEventListener('mouseup',end);
+    canvas.addEventListener('touchstart',start,{passive:false}); canvas.addEventListener('touchmove',move,{passive:false}); canvas.addEventListener('touchend',end);
+}
+
+setupCanvas(u21Canvas, u21ctx);
+el('#u21Clear').addEventListener('click', () => drawPracticeGrid(u21ctx, u21Canvas));
+u21RefToggle.addEventListener('change', showU21Card);
+el('#u21Prev').addEventListener('click', ()=>{ u21Index = (u21Index-1+u21Deck.length)%u21Deck.length; showU21Card(); });
+el('#u21Next').addEventListener('click', ()=>{ u21Index = (u21Index+1)%u21Deck.length; showU21Card(); });
+el('#u21Shuffle').addEventListener('click', ()=>{ u21Deck=shuffle(u21Deck); u21Index=0; showU21Card(); });
+
+/* ===== Unit 2.2 Quiz ===== */
+const u22Canvas = el('#u22Canvas');
+const u22ctx = u22Canvas.getContext('2d');
+let u2Deck=[], u2Seen=0, u2CorrectCount=0;
+
+function u2Build(){ u2Deck = shuffle([...u2KanjiSet]); u2Seen=0; u2CorrectCount=0; }
+function u2ShowView(){
+  const controls = el('#u2QuizControls');
+  if(u2Deck.length===0){
+      el('#u2QuizFront').textContent="";
+      el('#u2Reveal').textContent = `Deck complete! Final Score: ${Math.round(100*u2CorrectCount/Math.max(1,u2Seen))}%`;
+      controls.classList.add('hidden');
+      return;
+  }
+  controls.classList.remove('hidden');
+  const c = u2Deck[0];
+  el('#u2QuizFront').innerHTML = `${c.word}<div class="en" style="font-size:16px; margin-top:4px;">(${c.meaning})</div>`;
+  el('#u2Reveal').textContent = "";
+  el('#u2Stats').textContent = (u2Seen?Math.round(100*u2CorrectCount/Math.max(1,u2Seen)):0) + "% • " + u2Seen + " seen";
+  drawPracticeGrid(u22ctx, u22Canvas);
+}
+function u2RevealAns(){ if (u2Deck.length > 0) el('#u2Reveal').innerHTML = `Reading: ${u2Deck[0].reading}`; }
+function u2Mark(correct){
+    if (u2Deck.length === 0) return;
+    const c = u2Deck.shift(); u2Seen++;
+    if(correct){ u2CorrectCount++; } else { u2Deck.splice(Math.min(3, u2Deck.length), 0, c); }
+    u2ShowView();
+}
+setupCanvas(u22Canvas, u22ctx);
+el('#u22Clear').addEventListener('click', () => drawPracticeGrid(u22ctx, u22Canvas));
+el('#u2Show').addEventListener('click', u2RevealAns);
+el('#u2Correct').addEventListener('click', ()=>u2Mark(true));
+el('#u2Wrong').addEventListener('click', ()=>u2Mark(false));
+el('#u2Restart').addEventListener('click', ()=>{ u2Build(); u2ShowView(); });
+
+/* ===== Unit 3 Content Render ===== */
+function drawGrammar(){
+  const container = el('#gContainer'); container.innerHTML='';
+  grammarBlocks.forEach(g=>{
+    const examples = (g.examples||[]).map(ex => `<div style="margin:8px 0;"><div class="jp">${ex.jp}</div><div class="en">${ex.en}</div></div>`).join('');
+    container.innerHTML += `<div class="card" style="margin-bottom:12px;"><div class="meaning">${g.title}</div><div class="en" style="margin-bottom:8px;">${g.explain}</div><div>${examples}</div></div>`;
+  });
+}
+function drawBonus(){
+  const box = el('#bonusBox'); box.innerHTML = '';
+  const content = bonusSentences.map(s=>`<div style="margin:10px 0;"><div class="jp">${s.jp}</div><div class="en">${s.en}</div></div>`).join('');
+  box.innerHTML = `<div class="card">${content}</div>`;
+}
+
+// Initial Draws
+drawGrammar();
+drawBonus();
+drawU1Learn();
+buildU1Deck();
+u1ShowView();
+u2Build();
+u2ShowView();
+
+</script>
+</body>
+</html>

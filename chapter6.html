@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<title>Chapter 6 — JP App (AnimCJK strokes + consistent ghost)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root{
+    --bg:#0f172a; --surface:#0b1220; --card:#111827; --ink:#e5e7eb; --muted:#9aa5b1; --accent:#38bdf8;
+    --good:#10b981; --bad:#ef4444; --border:#1e293b; --dim:#6b7280;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif}
+  .wrap{max-width:1040px;margin:0 auto;padding:18px}
+  h1{font-size:22px;margin:6px 0 12px}
+  h2{font-size:18px;margin:10px 0 8px}
+  h3{font-size:16px;margin:8px 0}
+  .grid-menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:10px 0 6px}
+  .btn, .tile{background:var(--card);border:1px solid var(--border);color:var(--ink);padding:10px 12px;border-radius:12px;cursor:pointer}
+  .btn:focus{outline:2px solid var(--accent)}
+  .tile:hover{outline:2px solid var(--accent)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .spacer{flex:1}
+  .pill{font-size:12px;color:var(--muted);border:1px solid var(--border);padding:2px 8px;border-radius:999px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px}
+  .hr{height:1px;background:var(--border);margin:14px 0}
+  .big{font-size:40px;line-height:1.15}
+  .kana{font-size:38px}
+  .romaji{font-size:14px;color:var(--muted)}
+  .meaning{font-weight:600}
+  .center{display:flex;justify-content:center}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .btn.primary{outline:2px solid var(--accent)}
+  .btn.good{outline:2px solid var(--good)}
+  .btn.bad{outline:2px solid var(--bad)}
+  .nav{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+  .hidden{display:none !important}
+  .jp{font-size:20px}
+  .en{font-size:14px;color:var(--muted)}
+
+  /* Practice grid */
+  .gridbox{position:relative;width:240px;height:240px;background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+  .ghost{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center; user-select:none;
+    line-height:1; white-space:nowrap;
+    font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo","Noto Sans JP","Noto Serif JP",sans-serif;
+    color:#ffffff66; font-weight:800; letter-spacing:-0.04em;
+  }
+  .tiny{font-size:12px;color:var(--muted)}
+  .counter{font-size:12px;color:var(--muted)}
+  .textarea{width:100%;min-height:120px;background:#0b1220;color:#dbeafe;border:1px solid var(--border);border-radius:10px;padding:10px;font-family:ui-monospace,Consolas,monospace}
+
+  /* === U2.1 layout === */
+  .u21-top { display:flex; gap:14px; align-items:flex-start; }
+  .u21-big { font-size:64px; line-height:1; padding:4px 10px; border-radius:12px; background:var(--surface); border:1px solid var(--border);
+            font-family: "Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo","Noto Sans JP",system-ui; }
+  .u21-meta { display:grid; gap:6px; }
+  .u21-row label { display:inline-block; min-width:120px; color:var(--muted); }
+  .u21-row .val { font-weight:600; }
+
+  .gridbox.square { width:320px; height:320px; max-width:100%; }
+  .ghost.aligned { display:flex; align-items:center; justify-content:center; }
+
+  .u21-workrow{ display:grid; grid-template-columns: repeat(auto-fit, minmax(320px,1fr)); gap:12px; align-items:stretch; }
+  .u21-panel{ background:var(--card); border:1px solid var(--border); border-radius:14px; padding:12px; }
+  .u21-panel.span-all{ grid-column:1 / -1; }
+
+  .strokebox{ position:relative; width:320px; height:320px; max-width:100%; margin:0 auto; background:var(--surface); border:1px solid var(--border); border-radius:12px; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .strokebox svg { width:100%; height:100%; display:block; }
+  .u21-credit { margin-top:10px; padding:8px 10px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--muted); font-size:12px; }
+
+  /* Tables */
+  table{ width:100%; border-collapse:collapse; background:var(--surface); border:1px solid var(--border); border-radius:10px; overflow:hidden; }
+  th,td{ border-bottom:1px solid var(--border); padding:8px 10px; font-size:14px; }
+  th{ text-align:left; color:#cbd5e1; background:#0b1220; }
+  tr:last-child td{ border-bottom:none; }
+  .tgrid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="nav">
+    <button class="btn hidden" id="backBtn">← Back</button>
+    <div class="spacer"></div>
+    <div class="pill" id="crumbs">Home</div>
+  </div>
+
+  <section id="screenHome">
+    <h1>Chapter 6 — Vocabulary • Kanji • Grammar</h1>
+    <div class="grid-menu">
+      <div class="tile" data-go="screenUnit1"><h3>Unit 1 — Vocabulary</h3></div>
+      <div class="tile" data-go="screenUnit2"><h3>Unit 2 — Kanji</h3></div>
+      <div class="tile" data-go="screenUnit3"><h3>Unit 3 — Grammar/Tables</h3></div>
+    </div>
+  </section>
+
+  <section id="screenUnit1" class="hidden">
+    <h2>Unit 1 — Vocabulary</h2>
+    <div class="grid-menu">
+      <div class="tile" data-go="u11Learn"><strong>1.1 Learn</strong></div>
+      <div class="tile" data-go="u12Quiz"><strong>1.2 Practice</strong></div>
+    </div>
+  </section>
+
+  <section id="screenUnit2" class="hidden">
+    <h2>Unit 2 — Kanji</h2>
+    <div class="grid-menu">
+      <div class="tile" data-go="u21Learn"><strong>2.1 Learn</strong></div>
+      <div class="tile" data-go="u22Quiz"><strong>2.2 Practice</strong></div>
+    </div>
+  </section>
+
+  <section id="screenUnit3" class="hidden">
+    <h2>Unit 3 — Grammar / Tables</h2>
+    <div class="grid-menu">
+      <div class="tile" data-go="u3Content"><strong>View Grammar & Tables</strong></div>
+    </div>
+  </section>
+
+  <section id="u11Learn" class="hidden">
+    <h2>Unit 1 — Subunit 1.1 Learn</h2>
+    <div class="controls">
+      <button class="btn" id="shuffleU1">Shuffle</button>
+      <div class="spacer"></div>
+      <div class="counter" id="u1Count">1 / …</div>
+    </div>
+    <div class="card center" id="u1LearnCard"></div>
+    <div class="controls center">
+      <button class="btn" id="prevU1">◀ Prev</button>
+      <button class="btn" id="nextU1">Next ▶</button>
+    </div>
+  </section>
+
+  <section id="u12Quiz" class="hidden">
+    <h2>Unit 1 — Subunit 1.2 Practice (Smart Flash)</h2>
+    <div class="controls">
+      <button class="btn primary" id="u1ModeKana">Kana → Meaning</button>
+      <button class="btn" id="u1ModeMeaning">Meaning → Kana</button>
+      <button class="btn" id="u1Restart">Restart</button>
+      <div class="spacer"></div>
+      <div class="counter" id="u1Stats">0% • 0 seen</div>
+    </div>
+    <div class="card center">
+      <div style="text-align:center;max-width:520px;margin:auto">
+        <div id="u1QuizFront" class="big" style="min-height:56px;"></div>
+        <div class="controls center">
+          <button class="btn" id="u1Show">Show Answer</button>
+          <button class="btn good" id="u1Correct">Correct (→)</button>
+          <button class="btn bad" id="u1Wrong">Wrong (←)</button>
+        </div>
+        <div class="counter" id="u1Reveal"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="u21Learn" class="hidden">
+    <h2>Unit 2 — Subunit 2.1 Learn (Kanji Card)</h2>
+
+    <div class="card" style="margin-bottom:12px">
+      <div class="u21-top">
+        <div class="u21-big" id="u21TopKanji">春</div>
+        <div class="u21-meta">
+          <div class="u21-row"><label>Kanji:</label> <span class="val" id="u21TopKanjiText">春</span></div>
+          <div class="u21-row"><label>Meaning:</label> <span class="val" id="u21TopMeaning">spring</span></div>
+          <div class="u21-row"><label>Pronunciation:</label> <span class="val" id="u21TopPron">はる（訓読み）</span></div>
+        </div>
+        <div class="spacer"></div>
+        <div class="pill" id="u21Counter">1 / 14</div>
+      </div>
+    </div>
+
+    <div class="u21-workrow">
+      <div class="u21-panel" id="u21StrokePanel">
+        <div class="row" style="align-items:center;gap:10px;margin-bottom:8px">
+          <strong>Stroke Order (animated)</strong>
+          <div class="spacer"></div>
+          <label class="tiny" id="u21SourceLabel">SVG animation: AnimCJK (Arphic Public License for SVGs)</label>
+        </div>
+        <div class="strokebox">
+          <div id="u21StrokeBox" aria-label="Stroke order animation"></div>
+        </div>
+        <div class="tiny" id="u21Attribution" style="text-align:right;margin-top:6px;">
+          Stroke order animation © <em>AnimCJK</em> — SVG (kanji/hanzi) under the <em>Arphic Public License</em>; other files/code under <em>LGPL</em>. Source: parsimonhi/AnimCJK on GitHub (via jsDelivr CDN).
+        </div>
+      </div>
+
+      <div class="u21-panel" id="u21PracticePanel">
+        <div class="row" style="align-items:center;gap:10px;margin-bottom:8px">
+          <strong>Practice Grid</strong>
+          <label class="row"><input type="checkbox" id="u21RefToggle" checked> <span>Show translucent reference</span></label>
+          <div class="spacer"></div>
+          <button class="btn" id="u21Clear">Clear</button>
+        </div>
+        <div class="gridbox square" id="u21GridBox">
+          <div class="ghost aligned" id="u21Ghost">春</div>
+          <canvas id="u21Canvas" width="320" height="320" style="position:absolute;inset:0;"></canvas>
+        </div>
+        <div class="tiny" style="margin-top:6px">Tip: trace lightly following the stroke-order animation.</div>
+      </div>
+    </div>
+
+    <div class="controls" style="margin-top:12px">
+      <button class="btn" id="u21Prev">◀ Prev</button>
+      <button class="btn" id="u21Next">Next ▶</button>
+      <div class="spacer"></div>
+      <button class="btn" id="u21Shuffle">Shuffle</button>
+    </div>
+
+    <div class="u21-credit">
+      Stroke order animations © <em>AnimCJK</em> — SVG (kanji/hanzi) under the <em>Arphic Public License</em>; other code/files under <em>LGPL</em>.
+    </div>
+  </section>
+
+  <section id="u22Quiz" class="hidden">
+    <h2>Unit 2 — Subunit 2.2 Practice (Readings)</h2>
+    <div class="controls">
+      <button class="btn" id="u2Restart">Restart</button>
+      <div class="spacer"></div>
+      <div class="counter" id="u2Stats">0% • 0 seen</div>
+    </div>
+    <div class="card" style="max-width:560px;margin:auto">
+      <div id="u2QuizFront" class="big" style="min-height:56px;text-align:center;"></div>
+      <div class="controls center">
+        <button class="btn" id="u2Show">Show Answer</button>
+        <button class="btn good" id="u2Correct">Correct</button>
+        <button class="btn bad" id="u2Wrong">Wrong</button>
+      </div>
+      <div id="u2Reveal" class="counter" style="text-align:center;"></div>
+      <div class="hr"></div>
+      <div class="tiny">Practice grid (draw here):</div>
+      <div class="gridbox" style="width:220px;height:220px;margin:auto">
+        <canvas id="miniGrid" width="220" height="220" style="position:absolute;inset:0;"></canvas>
+      </div>
+      <div class="controls center">
+        <button class="btn" id="miniClear">Clear grid</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="u3Content" class="hidden">
+    <h2>Unit 3 — Grammar & Tables</h2>
+    <div id="gContainer"></div>
+    <div class="hr"></div>
+    <h3>Tables</h3>
+    <div class="tgrid" id="tablesBox"></div>
+    <div class="hr"></div>
+    <h3>Bonus Reading Sentences</h3>
+    <div id="bonusBox"></div>
+  </section>
+
+</div>
+
+<script>
+/* NAV */
+const backBtn = document.getElementById('backBtn');
+const crumbs = document.getElementById('crumbs');
+const screens = [
+  'screenHome','screenUnit1','screenUnit2','screenUnit3',
+  'u11Learn','u12Quiz','u21Learn','u22Quiz','u3Content'
+];
+const titles = {
+  screenHome:'Home',
+  screenUnit1:'Unit 1',
+  screenUnit2:'Unit 2',
+  screenUnit3:'Unit 3',
+  u11Learn:'Unit 1 › Learn',
+  u12Quiz:'Unit 1 › Practice',
+  u21Learn:'Unit 2 › Learn',
+  u22Quiz:'Unit 2 › Practice',
+  u3Content:'Unit 3 › Grammar & Tables'
+};
+let stack = ['screenHome'];
+function renderNav(){ crumbs.textContent = titles[ stack[stack.length-1] ] || 'Home';
+  backBtn.classList.toggle('hidden', stack.length<=1); }
+function show(id){
+  screens.forEach(s=>document.getElementById(s).classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+  stack.push(id);
+  renderNav();
+}
+function go(id){
+  const cur=stack[stack.length-1];
+  if(cur===id) return;
+  show(id);
+  if(id === 'u21Learn'){
+    requestAnimationFrame(()=>{ showU21Card(); }); // ensure box measurable
+  }
+}
+function back(){
+  if(stack.length<=1) return;
+  stack.pop();
+  screens.forEach(s=>document.getElementById(s).classList.add('hidden'));
+  const id = stack[stack.length-1];
+  document.getElementById(id).classList.remove('hidden');
+  renderNav();
+  if(id === 'u21Learn'){
+    requestAnimationFrame(()=>{ showU21Card(); });
+  }
+}
+backBtn.addEventListener('click', back);
+document.querySelectorAll('[data-go]').forEach(el=>el.addEventListener('click', ()=> go(el.getAttribute('data-go'))));
+
+/* HELPERS */
+function el(q){ return document.querySelector(q); }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.random()* (i+1) | 0; [a[i],a[j]]=[a[j],a[i]];} return a; }
+
+/* ========= DATA ========= */
+/* Unit 1 — Vocab (kana only) */
+const vocabU1 = [
+  {kana:"しゅくだい", meaning:"homework"},
+  {kana:"バス", meaning:"bus"},
+  {kana:"おてら", meaning:"temple"},
+  {kana:"なつやすみ", meaning:"summer vacation"},
+  {kana:"うんどう", meaning:"exercise"},
+  {kana:"りょこう", meaning:"trip / travel"},
+  {kana:"けんぶつ", meaning:"sightseeing"},
+  {kana:"なら", meaning:"Nara"},
+  {kana:"えき", meaning:"station"},
+  {kana:"ひこうき", meaning:"airplane"},
+  {kana:"しんかんせん", meaning:"bullet train"},
+  {kana:"ふね", meaning:"ship / boat"},
+  {kana:"でんしゃ", meaning:"train"},
+  {kana:"ごぜん", meaning:"AM"},
+  {kana:"ごご", meaning:"PM"},
+  {kana:"あさはやく", meaning:"early morning"},
+  {kana:"よるおそく", meaning:"late at night"},
+  {kana:"いちにち", meaning:"one day"},
+  {kana:"ふゆやすみ", meaning:"winter vacation"},
+  {kana:"こんばん", meaning:"tonight"},
+  {kana:"けさ", meaning:"this morning"},
+  {kana:"ゆうべ", meaning:"last night"},
+  {kana:"はる", meaning:"spring"},
+  {kana:"なつ", meaning:"summer"},
+  {kana:"あき", meaning:"autumn"},
+  {kana:"ふゆ", meaning:"winter"},
+  {kana:"おおさか", meaning:"Osaka"},
+  {kana:"どうでしたか", meaning:"how was it?"},
+  {kana:"どのぐらい", meaning:"how long / how much"},
+  {kana:"かかります", meaning:"to take (time) / cost"},
+  {kana:"いそがしい", meaning:"busy"},
+  {kana:"むずかしい", meaning:"difficult"},
+  {kana:"やさしい", meaning:"easy / kind"},
+  {kana:"たのしい", meaning:"fun"},
+  {kana:"ちかい", meaning:"near"},
+  {kana:"ながい", meaning:"long"},
+  {kana:"あつい", meaning:"hot"},
+  {kana:"さむい", meaning:"cold"},
+  {kana:"おそい", meaning:"slow / late"},
+  {kana:"はやい", meaning:"fast / early"},
+  {kana:"みじかい", meaning:"short"},
+  {kana:"とおい", meaning:"far"},
+  {kana:"とても", meaning:"very"},
+  {kana:"たくさん", meaning:"a lot"},
+  {kana:"あまり〜ない", meaning:"not very (much)"},
+  {kana:"あるいて", meaning:"on foot"},
+  {kana:"すこし", meaning:"a little"},
+  {kana:"それから", meaning:"and then"},
+  {kana:"しかし", meaning:"however / but"},
+  {kana:"〜から〜まで", meaning:"from ~ to ~"},
+  {kana:"〜や〜など", meaning:"~ and ~ etc."},
+  {kana:"〜で", meaning:"by (transport)"},
+  {kana:"〜か", meaning:"or"},
+  {kana:"〜じかん", meaning:"~ hours"},
+  {kana:"〜くらい", meaning:"about ~"},
+  {kana:"〜かん（みっかかん）", meaning:"~ duration (e.g., for three days)"},
+  {kana:"お〜", meaning:"polite prefix"},
+  {kana:"〜びょう", meaning:"~ seconds"},
+  {kana:"〜しゅうかん", meaning:"~ weeks"},
+  {kana:"〜かげつ", meaning:"~ months"}
+];
+
+/* Unit 2 — Kanji (Unit-2 set) */
+const u2KanjiSet = [
+  { char:'古', meanings:['old (not new)'], readings:[{ yomi:'ふる-い', label:'訓読み' }], hasStroke:true },
+  { char:'早', meanings:['early / fast (adv.)'], readings:[{ yomi:'はや-く', label:'訓読み' }], hasStroke:true },
+  { char:'寺', meanings:['temple'], readings:[{ yomi:'てら', label:'訓読み' }], hasStroke:true },
+  { char:'春', meanings:['spring'], readings:[{ yomi:'はる', label:'訓読み' }], hasStroke:true },
+  { char:'夏', meanings:['summer'], readings:[{ yomi:'なつ', label:'訓読み' }], hasStroke:true },
+  { char:'秋', meanings:['autumn'], readings:[{ yomi:'あき', label:'訓読み' }], hasStroke:true },
+  { char:'冬', meanings:['winter'], readings:[{ yomi:'ふゆ', label:'訓読み' }], hasStroke:true },
+  { char:'夕', meanings:['evening'], readings:[{ yomi:'ゆう', label:'音読み' }, { yomi:'ゆうがた', label:'語彙' }], hasStroke:true },
+  { char:'何', meanings:['what'], readings:[{ yomi:'なに', label:'訓読み' }, { yomi:'なん', label:'訓読み' }], hasStroke:true },
+  { char:'週', meanings:['week'], readings:[{ yomi:'しゅう', label:'音読み' }], hasStroke:true },
+  { char:'分', meanings:['minute'], readings:[{ yomi:'ふん', label:'音読み' }, { yomi:'ぷん', label:'音読み' }], hasStroke:true },
+  { char:'秒', meanings:['second'], readings:[{ yomi:'びょう', label:'音読み' }], hasStroke:true },
+  { char:'間', meanings:['between / interval'], readings:[{ yomi:'あいだ', label:'訓読み' }], hasStroke:true },
+  { char:'間', meanings:['duration (counter suffix)'], readings:[{ yomi:'かん', label:'音読み' }], hasStroke:true }
+];
+
+/* Unit 3 — Grammar blocks */
+const grammarBlocks = [
+  { title:"1) （time/place）から（time/place）まで", explain:"From (time/place) to (time/place).", examples:[
+    {jp:"ごぜん9じから ごご3じまで しゅくだいを しました。", en:"From 9 AM to 3 PM, I did homework."},
+    {jp:"あさ早くから夕方まで うんどうを しました。", en:"From early morning to evening, I exercised."},
+    {jp:"ふゆやすみは 12がつ25にちから 1がつ5にちまで です。", en:"Winter vacation is from Dec 25 to Jan 5."},
+    {jp:"えきから寺まで あるいて いきました。", en:"I walked from the station to the temple."}
+  ]},
+  { title:"2) いつから いつまで ですか", explain:"Ask the span: ‘From when until when?’", examples:[
+    {jp:"なつやすみは いつから いつまで ですか。", en:"From when until when is summer vacation?"},
+    {jp:"りょこうは いつから いつまで でしたか。", en:"From when until when was the trip?"},
+    {jp:"春は いつから いつまで ですか。", en:"From when until when is spring?"}
+  ]},
+  { title:"3) ～じかん・～ふん・～びょう", explain:"Duration counters (hours/minutes/seconds).", examples:[
+    {jp:"でんしゃで 3じかん かかります。", en:"It takes 3 hours by train."},
+    {jp:"ひこうきで 50分 かかります。", en:"It takes 50 minutes by airplane."},
+    {jp:"バスで 20分 かかります。", en:"It takes 20 minutes by bus."},
+    {jp:"うんどうを 30秒 しました。", en:"I exercised for 30 seconds."}
+  ]},
+  { title:"4) 六じかん はん ぐらい", explain:"‘About X-and-a-half hours.’", examples:[
+    {jp:"りょこうは 6じかん はん ぐらい でした。", en:"The trip was about six and a half hours."},
+    {jp:"ふねで 7じかん はん ぐらい かかりました。", en:"It took about seven and a half hours by ship."}
+  ]},
+  { title:"5) Nは どのぐらい／何週間ぐらい ですか", explain:"Ask ‘how long’ (general / in weeks).", examples:[
+    {jp:"なつやすみは どのぐらい ですか。", en:"How long is summer vacation?"},
+    {jp:"ふゆやすみは 何週間 ぐらい ですか。", en:"About how many weeks is winter vacation?"}
+  ]},
+  { title:"6) placeから placeまで［Nで／あるいて］いきます", explain:"Go from A to B (by transport / on foot).", examples:[
+    {jp:"えきから寺まで あるいて いきます。", en:"I go from the station to the temple on foot."},
+    {jp:"おおさかから ならまで バスで いきました。", en:"I went from Osaka to Nara by bus."}
+  ]},
+  { title:"7) どのぐらい／なんじかん／いくら かかりますか → ～ぐらい かかります", explain:"Ask/answer how long or how much it takes/costs.", examples:[
+    {jp:"おおさかまで ひこうきで どのぐらい かかりますか。→ 1じかん ぐらい かかります。", en:"How long to Osaka by plane? → About one hour."},
+    {jp:"えきから寺まで あるいて どのぐらい かかりますか。→ 15分 ぐらい かかります。", en:"How long on foot from the station to the temple? → About 15 minutes."}
+  ]},
+  { title:"8) い-adj（past＝〜い→かった／neg past＝〜い→くなかった）", explain:"Past/negative-past of い-adjectives.", examples:[
+    {jp:"ゆうべの えいがは むずかしかった です。", en:"Last night’s movie was difficult."},
+    {jp:"けさの しゅくだいは やさしくなかった です。", en:"This morning’s homework wasn’t easy."},
+    {jp:"なつやすみは ながくなかった です。", en:"Summer vacation wasn’t long."},
+    {jp:"秋の りょこうは たのしかった です。", en:"The autumn trip was fun."}
+  ]},
+  { title:"9) Nは どうでしたか → とても i-adj", explain:"Ask ‘How was N?’ → answer with ‘very + adj’.", examples:[
+    {jp:"なつやすみは どうでしたか。→ とても たのしかった です。", en:"How was summer vacation? → Very fun."},
+    {jp:"りょこうは どうでしたか。→ とても いそがしかった です。", en:"How was the trip? → Very busy."},
+    {jp:"ふゆやすみは どうでしたか。→ とても さむかった です。", en:"How was winter vacation? → Very cold."}
+  ]},
+  { title:"10) たくさん／すこし V", explain:"‘Do a lot / do a little’.", examples:[
+    {jp:"しゅくだいを たくさん しました。", en:"I did a lot of homework."},
+    {jp:"うんどうを すこし しました。", en:"I exercised a little."},
+    {jp:"りょこうで けんぶつを たくさん しました。", en:"I did a lot of sightseeing on the trip."}
+  ]},
+  { title:"11) あまり + Neg", explain:"‘Not very (much)’", examples:[
+    {jp:"この えいがは あまり たのしく なかった です。", en:"This movie wasn’t very fun."},
+    {jp:"ふゆやすみは あまり ながく なかった です。", en:"Winter vacation wasn’t very long."},
+    {jp:"ゆうべは あまり たのしく なかった です。", en:"Last night wasn’t very fun."}
+  ]},
+  { title:"12) ……しかし……", explain:"Contrast: ‘however’.", examples:[
+    {jp:"りょこうは たのしかった です。 しかし ながかった です。", en:"The trip was fun. However, it was long."},
+    {jp:"しゅくだいは やさしかった です。 しかし たくさん ありました。", en:"The homework was easy. However, there was a lot."}
+  ]},
+  { title:"13) ……それから……", explain:"Sequence: ‘and then’.", examples:[
+    {jp:"けさ うんどうを しました。 それから しゅくだいを しました。", en:"I exercised this morning. Then did homework."},
+    {jp:"バスで えきに いきました。 それから あるいて寺に いきました。", en:"I went to the station by bus. Then walked to the temple."}
+  ]},
+  { title:"14) N1とN2／N1やN2など／N1かN2", explain:"と = and, や〜など = and etc., か = or.", examples:[
+    {jp:"けさ しんぶんと ざっしを よみました。", en:"This morning I read a newspaper and a magazine."},
+    {jp:"ふゆやすみに 寺や えき などを けんぶつ しました。", en:"In winter vacation I did sightseeing at temples, stations, etc."},
+    {jp:"ひこうき か しんかんせんで いきます。", en:"I will go by airplane or shinkansen."}
+  ]}
+];
+
+/* Tables — Duration counters */
+const tables = {
+  tDuration: {
+    title: "Table 1 — Duration Counters（かな＋［漢字］）",
+    head: ["Number", "～ねんかん（年間）", "～かげつかん（月間）", "～しゅうかん（週間）", "～にちかん（日間）", "～じかん（時間）", "～ふんかん（分間）", "～びょうかん（秒間）"],
+    rows: [
+      ["1","いちねんかん（一年間）","いっかげつかん（一か月間）","いっしゅうかん（一週間）","いちにちかん（一日間）","いちじかん（一時間）","いっぷんかん（一分間）","いちびょうかん（一秒間）"],
+      ["2","にねんかん（二年間）","にかげつかん（二か月間）","にしゅうかん（二週間）","ふつかかん（二日間）","にじかん（二時間）","にふんかん（二分間）","にびょうかん（二秒間）"],
+      ["3","さんねんかん（三年間）","さんかげつかん（三か月間）","さんしゅうかん（三週間）","みっかかん（三日間）","さんじかん（三時間）","さんぷんかん（三分間）","さんびょうかん（三秒間）"],
+      ["4","よねんかん（四年間）","よんかげつかん（四か月間）","よんしゅうかん（四週間）","よっかかん（四日間）","よじかん（四時間）","よんふんかん（四分間）","よんびょうかん（四秒間）"],
+      ["5","ごねんかん（五年間）","ごかげつかん（五か月間）","ごしゅうかん（五週間）","いつかかん（五日間）","ごじかん（五時間）","ごふんかん（五分間）","ごびょうかん（五秒間）"],
+      ["6","ろくねんかん（六年間）","ろっかげつかん（六か月間）","ろくしゅうかん（六週間）","むいかかん（六日間）","ろくじかん（六時間）","ろっぷんかん（六分間）","ろくびょうかん（六秒間）"],
+      ["7","ななねんかん（七年間）","ななかげつかん（七か月間）","ななしゅうかん（七週間）","なのかかん（七日間）","ななじかん（七時間）","ななふんかん（七分間）","ななびょうかん（七秒間）"],
+      ["8","はちねんかん（八年間）","はちかげつかん（八か月間）","はっしゅうかん（八週間）","ようかかん（八日間）","はちじかん（八時間）","はっぷんかん（八分間）","はちびょうかん（八秒間）"],
+      ["9","きゅうねんかん（九年間）","きゅうかげつかん（九か月間）","きゅうしゅうかん（九週間）","ここのかかん（九日間）","きゅうじかん（九時間）","きゅうふんかん（九分間）","きゅうびょうかん（九秒間）"],
+      ["10","じゅうねんかん（十年間）","じゅっかげつかん（十か月間）","じゅっしゅうかん（十週間）","とおかかん（十日間）","じゅうじかん（十時間）","じゅっぷんかん（十分間）","じゅうびょうかん（十秒間）"],
+      ["1.5","—","いっかげつはんぐらい（一か月半ぐらい）","—","—","いちじかんはんぐらい（一時間半ぐらい）","いっぷんはんぐらい（一分半ぐらい）","—"],
+      ["?","なんねんかん（何年間）／どのぐらい","なんかげつかん（何か月間）／どのぐらい","なんしゅうかん（何週間）／どのぐらい","なんにちかん（何日間）／どのぐらい","なんじかん（何時間）／どのぐらい","なんぷんかん（何分間）／どのぐらい","なんびょうかん（何秒間）／どのぐらい"]
+    ]
+  }
+};
+
+/* ===== Unit 1 Learn/Quiz ===== */
+const u1CardBox = el('#u1LearnCard');
+/* ROMAJI TOGGLE VARIABLE REMOVED */
+const u1Count = el('#u1Count');
+let u1Index = 0;
+let u1Order = vocabU1.map((_,i)=>i);
+function drawU1Learn(){
+  const v = vocabU1[u1Order[u1Index]];
+  u1CardBox.innerHTML = `
+    <div class="card" style="min-width:320px;max-width:520px;">
+      <div class="kana" style="text-align:center">${v.kana}</div>
+      <div class="romaji" style="text-align:center; display:none;"></div>
+      <div class="hr"></div>
+      <div class="meaning" style="text-align:center">${v.meaning||''}</div>
+    </div>
+  `;
+  u1Count.textContent = (u1Index+1) + " / " + u1Order.length;
+}
+el('#prevU1').addEventListener('click', ()=>{ u1Index = (u1Index-1+u1Order.length)%u1Order.length; drawU1Learn(); });
+el('#nextU1').addEventListener('click', ()=>{ u1Index = (u1Index+1)%u1Order.length; drawU1Learn(); });
+el('#shuffleU1').addEventListener('click', ()=>{ u1Order = shuffle(u1Order); u1Index=0; drawU1Learn(); });
+/* ROMAJI TOGGLE EVENT LISTENER REMOVED */
+drawU1Learn();
+
+/* U1 Quiz */
+let u1Mode = 'kanaToMeaning';
+let u1Deck = [], u1Seen = 0, u1CorrectCount = 0;
+function buildU1Deck(){ u1Deck = shuffle(vocabU1.map((v,i)=>({id:i,...v}))); u1Seen=0; u1CorrectCount=0; }
+function u1Show(){
+  const v = u1Deck[0];
+  el('#u1QuizFront').textContent = (u1Mode==='kanaToMeaning') ? v.kana : v.meaning;
+  el('#u1Reveal').textContent = '';
+  el('#u1Stats').textContent = (u1Seen?Math.round(100*u1CorrectCount/Math.max(1,u1Seen)):0) + "% • " + u1Seen + " seen";
+}
+function u1Reveal(){ const v = u1Deck[0]; el('#u1Reveal').textContent = (u1Mode==='kanaToMeaning') ? v.meaning : v.kana; }
+function u1Mark(correct){
+  const v = u1Deck[0]; u1Seen++;
+  if(correct){ u1CorrectCount++; u1Deck.shift(); u1Deck.push(v); }
+  else{ u1Deck.shift(); u1Deck.splice(3,0,v); }
+  u1Show();
+}
+el('#u1ModeKana').addEventListener('click', ()=>{ u1Mode='kanaToMeaning'; el('#u1ModeKana').classList.add('primary'); el('#u1ModeMeaning').classList.remove('primary'); u1Show(); });
+el('#u1ModeMeaning').addEventListener('click', ()=>{ u1Mode='meaningToKana'; el('#u1ModeMeaning').classList.add('primary'); el('#u1ModeKana').classList.remove('primary'); u1Show(); });
+el('#u1Restart').addEventListener('click', ()=>{ buildU1Deck(); u1Show(); });
+el('#u1Show').addEventListener('click', u1Reveal);
+el('#u1Correct').addEventListener('click', ()=>u1Mark(true));
+el('#u1Wrong').addEventListener('click', ()=>u1Mark(false));
+buildU1Deck(); u1Show();
+
+/* ========= U2.1 — Stroke-order (AnimCJK) + Consistent Ghost ========= */
+let u21Deck = [];
+function u21BuildDeck(){
+  u21Deck = [];
+  u2KanjiSet.forEach(k=>{
+    k.readings.forEach(r=>{
+      u21Deck.push({ char:k.char, meanings:k.meanings, reading:r.yomi, rlabel:r.label, hasStroke:k.hasStroke });
+    });
+  });
+}
+
+/* DOM refs */
+const topKanji = document.getElementById('u21TopKanji');
+const topKanjiText = document.getElementById('u21TopKanjiText');
+const topMeaning = document.getElementById('u21TopMeaning');
+const topPron = document.getElementById('u21TopPron');
+const u21Counter = document.getElementById('u21Counter');
+
+const strokeBox = document.getElementById('u21StrokeBox');
+const sourceLabel = document.getElementById('u21SourceLabel');
+
+const u21Ghost = document.getElementById('u21Ghost');
+const u21Canvas = document.getElementById('u21Canvas');
+const u21RefToggle = document.getElementById('u21RefToggle');
+const u21ClearBtn = document.getElementById('u21Clear');
+const u21GridBox = document.getElementById('u21GridBox');
+const u21PracticePanel = document.getElementById('u21PracticePanel');
+
+const u21PrevBtn = document.getElementById('u21Prev');
+const u21NextBtn = document.getElementById('u21Next');
+const u21ShuffleBtn = document.getElementById('u21Shuffle');
+
+/* State */
+let u21Index = 0;
+
+/* Practice grid */
+const u21ctx = u21Canvas.getContext('2d');
+function drawPracticeGrid(){
+  u21ctx.clearRect(0,0,u21Canvas.width,u21Canvas.height);
+  u21ctx.strokeStyle="#233046";
+  u21ctx.lineWidth=1;
+  const step=32;
+  for(let x=0;x<=u21Canvas.width;x+=step){ u21ctx.beginPath(); u21ctx.moveTo(x,0); u21ctx.lineTo(x,u21Canvas.height); u21ctx.stroke(); }
+  for(let y=0;y<=u21Canvas.height;y+=step){ u21ctx.beginPath(); u21ctx.moveTo(0,y); u21ctx.lineTo(u21Canvas.width,y); u21ctx.stroke(); }
+}
+resizePractice(false);
+function resizePractice(expand){
+  if(expand){
+    u21PracticePanel.classList.add('span-all');
+    u21GridBox.style.width = '640px';
+    u21GridBox.style.maxWidth = '100%';
+    u21GridBox.style.height = '320px';
+    u21Canvas.width = 640; u21Canvas.height = 320;
+  }else{
+    u21PracticePanel.classList.remove('span-all');
+    u21GridBox.style.width = '320px';
+    u21GridBox.style.height = '320px';
+    u21Canvas.width = 320; u21Canvas.height = 320;
+  }
+  drawPracticeGrid();
+}
+
+let drawing=false,last=null;
+function pos(e){ const r=u21Canvas.getBoundingClientRect(); const x=(e.touches?e.touches[0].clientX:e.clientX)-r.left; const y=(e.touches?e.touches[0].clientY:e.clientY)-r.top; return {x,y}; }
+function startDraw(e){ drawing=true; last=pos(e); e.preventDefault(); }
+function moveDraw(e){ if(!drawing) return; const {x,y}=pos(e); u21ctx.strokeStyle="#93c5fd"; u21ctx.lineWidth=4; u21ctx.lineCap="round"; u21ctx.beginPath(); u21ctx.moveTo(last.x,last.y); u21ctx.lineTo(x,y); u21ctx.stroke(); last={x,y}; e.preventDefault(); }
+function endDraw(){ drawing=false; last=null; }
+u21Canvas.addEventListener('mousedown',startDraw);
+u21Canvas.addEventListener('mousemove',moveDraw);
+window.addEventListener('mouseup',endDraw);
+u21Canvas.addEventListener('touchstart',startDraw,{passive:false});
+u21Canvas.addEventListener('touchmove',moveDraw,{passive:false});
+u21Canvas.addEventListener('touchend',endDraw);
+u21ClearBtn.addEventListener('click', drawPracticeGrid);
+
+/* Ghost toggle — re-fit immediately */
+u21RefToggle.addEventListener('change', ()=>{
+  const c = u21Deck[u21Index%u21Deck.length];
+  if (u21RefToggle.checked){
+    fitGhostToBox(c.char);
+    u21Ghost.style.display = 'flex';
+  } else {
+    u21Ghost.style.display = 'none';
+  }
+});
+
+/* CONSISTENT ghost sizing: proportional fit per visible box */
+function fitGhostToBox(char){
+  u21Ghost.textContent = char;
+  const box = u21GridBox.getBoundingClientRect();
+  const base = Math.min(box.width, box.height);
+  const px = Math.max(24, Math.floor(base * 0.78));
+  u21Ghost.style.fontSize = px + 'px';
+  u21Ghost.style.transform = 'none';
+}
+
+/* AnimCJK loader */
+function codepointDecimal(ch){ return ch.codePointAt(0).toString(10); }
+async function loadAnimCJK(kanji, hasStroke){
+  if(!hasStroke){
+    document.getElementById('u21StrokePanel').style.display = 'none';
+    resizePractice(true);
+    fitGhostToBox(kanji);
+    return;
+  }
+  document.getElementById('u21StrokePanel').style.display = '';
+  resizePractice(false);
+
+  const dec = codepointDecimal(kanji);
+  const url = `https://cdn.jsdelivr.net/gh/parsimonhi/animCJK@master/svgsJa/${dec}.svg`;
+  try{
+    const res = await fetch(url, { cache: 'no-store' });
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const svg = await res.text();
+    strokeBox.innerHTML = svg;
+    const svgel = strokeBox.querySelector('svg');
+    if(svgel && !svgel.classList.contains('acjk')) svgel.classList.add('acjk');
+    sourceLabel.textContent = "SVG animation: AnimCJK (Arphic Public License for SVGs)";
+  }catch(e){
+    strokeBox.innerHTML = '<div style="padding:16px;color:#9aa5b1">Stroke diagram unavailable.</div>';
+  }
+}
+
+/* Render U2.1 card */
+function showU21Card(){
+  const c = u21Deck[u21Index % u21Deck.length];
+  topKanji.textContent = c.char;
+  topKanjiText.textContent = c.char;
+  topMeaning.textContent = c.meanings.join(', ');
+  topPron.textContent = c.rlabel ? (c.reading + "（" + c.rlabel + "）") : c.reading;
+  u21Counter.textContent = ((u21Index%u21Deck.length)+1) + " / " + u21Deck.length;
+
+  drawPracticeGrid();
+  fitGhostToBox(c.char);
+  u21Ghost.style.display = u21RefToggle.checked ? 'flex' : 'none';
+
+  loadAnimCJK(c.char, c.hasStroke);
+}
+
+/* Card nav */
+u21PrevBtn.addEventListener('click', ()=>{ u21Index = (u21Index-1+u21Deck.length)%u21Deck.length; showU21Card(); });
+u21NextBtn.addEventListener('click', ()=>{ u21Index = (u21Index+1)%u21Deck.length; showU21Card(); });
+u21ShuffleBtn.addEventListener('click', ()=>{ u21Deck = shuffle(u21Deck); u21Index = 0; showU21Card(); });
+
+/* Init U2.1 */
+u21BuildDeck();
+
+/* We don't call showU21Card() while hidden; it's called when screen is opened (go/back hooks). */
+if (!document.getElementById('u21Learn').classList.contains('hidden')) {
+  showU21Card();
+}
+
+/* ===== Unit 2.2 Quiz — both reading AND meaning; special 間 & 時間 prompts ===== */
+let u2Deck=[], u2Seen=0, u2CorrectCount=0, u2Index=0;
+function u2Build(){
+  u2Deck = [];
+
+  // Build from single-kanji set
+  u2KanjiSet.forEach(k=>{
+    k.readings.forEach(r=>{
+      u2Deck.push({
+        front: `${k.char}（？）`,
+        reading: r.yomi,
+        meaning: k.meanings.join(' / ')
+      });
+    });
+  });
+
+  // Special compound prompt: 時間（じ？）
+  u2Deck.push({
+    front: "時間（じ？）",
+    reading: "じかん",
+    meaning: "time; hours; duration"
+  });
+
+  u2Deck = shuffle(u2Deck);
+  u2Seen=0; u2CorrectCount=0; u2Index=0;
+}
+const u2Front = el('#u2QuizFront'), u2Reveal = el('#u2Reveal'), u2Stats = el('#u2Stats');
+function u2Show(){
+  const c = u2Deck[u2Index%u2Deck.length];
+  u2Front.innerHTML = c.front;
+  u2Reveal.textContent = "";
+  u2Stats.textContent = (u2Seen?Math.round(100*u2CorrectCount/Math.max(1,u2Seen)):0) + "% • " + u2Seen + " seen";
+}
+function u2RevealAns(){
+  const c = u2Deck[u2Index%u2Deck.length];
+  u2Reveal.innerHTML = c.reading + " — " + c.meaning;
+}
+function u2Mark(correct){ u2Seen++; if(correct){ u2CorrectCount++; } u2Index = (u2Index+1)%u2Deck.length; u2Show(); }
+el('#u2Show').addEventListener('click', u2RevealAns);
+el('#u2Correct').addEventListener('click', ()=>u2Mark(true));
+el('#u2Wrong').addEventListener('click', ()=>u2Mark(false));
+el('#u2Restart').addEventListener('click', ()=>{ u2Build(); u2Show(); });
+u2Build(); u2Show();
+
+/* === Mini practice grid for Unit 2.2 === */
+const miniGrid = document.getElementById('miniGrid');
+const mg = miniGrid.getContext('2d');
+function drawMiniGrid() {
+  mg.clearRect(0, 0, miniGrid.width, miniGrid.height);
+  mg.strokeStyle = "#233046";
+  mg.lineWidth = 1;
+  const step = 22;
+  for (let x = 0; x <= miniGrid.width; x += step) { mg.beginPath(); mg.moveTo(x, 0); mg.lineTo(x, miniGrid.height); mg.stroke(); }
+  for (let y = 0; y <= miniGrid.height; y += step) { mg.beginPath(); mg.moveTo(0, y); mg.lineTo(miniGrid.width, y); mg.stroke(); }
+}
+drawMiniGrid();
+let mdrawing = false, mlast = null;
+function mpos(e) { const r = miniGrid.getBoundingClientRect(); const x = (e.touches?e.touches[0].clientX:e.clientX)-r.left; const y = (e.touches?e.touches[0].clientY:e.clientY)-r.top; return { x, y }; }
+function mstart(e) { mdrawing = true; mlast = mpos(e); e.preventDefault(); }
+function mmove(e) { if (!mdrawing) return; const { x, y } = mpos(e); mg.lineWidth = 4; mg.lineCap = "round"; mg.strokeStyle = "#93c5fd"; mg.beginPath(); mg.moveTo(mlast.x, mlast.y); mg.lineTo(x, y); mg.stroke(); mlast = { x, y }; e.preventDefault(); }
+function mend() { mdrawing = false; mlast = null; }
+miniGrid.addEventListener('mousedown', mstart);
+miniGrid.addEventListener('mousemove', mmove);
+window.addEventListener('mouseup', mend);
+miniGrid.addEventListener('touchstart', mstart, { passive:false });
+miniGrid.addEventListener('touchmove',  mmove,  { passive:false });
+miniGrid.addEventListener('touchend',   mend);
+document.getElementById('miniClear').addEventListener('click', drawMiniGrid);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !document.getElementById('u22Quiz').classList.contains('hidden')) drawMiniGrid();
+});
+
+/* ===== Grammar/Tables/Bonus render ===== */
+const gContainer = el('#gContainer');
+const tablesBox = el('#tablesBox');
+const bonusBox = el('#bonusBox');
+
+function drawGrammar(){
+  gContainer.innerHTML='';
+  grammarBlocks.forEach(g=>{
+    const block = document.createElement('div');
+    block.className='card';
+    const title = document.createElement('div'); title.className = 'meaning'; title.textContent = g.title;
+    const explain = document.createElement('div'); explain.className = 'en'; explain.style.marginBottom = '8px'; explain.textContent = g.explain;
+    const exWrap = document.createElement('div');
+    (g.examples||[]).forEach(ex=>{
+      const row = document.createElement('div'); row.style.margin = '8px 0';
+      const jp = document.createElement('div'); jp.className='jp'; jp.textContent = ex.jp;
+      const en = document.createElement('div'); en.className='en'; en.textContent = ex.en;
+      row.appendChild(jp); row.appendChild(en); exWrap.appendChild(row);
+    });
+    block.appendChild(title); block.appendChild(explain); block.appendChild(exWrap);
+    gContainer.appendChild(block);
+  });
+}
+function mkTable({title, head, rows}){
+  const wrap = document.createElement('div'); wrap.className='card';
+  const h = document.createElement('div'); h.className='meaning'; h.textContent=title; wrap.appendChild(h);
+  const table = document.createElement('table');
+  const thead = document.createElement('thead'); const trh=document.createElement('tr');
+  head.forEach(hc=>{ const th=document.createElement('th'); th.textContent=hc; trh.appendChild(th); });
+  thead.appendChild(trh); table.appendChild(thead);
+  const tbody = document.createElement('tbody');
+  rows.forEach(r=>{ const tr=document.createElement('tr'); r.forEach(c=>{ const td=document.createElement('td'); td.textContent=c; tr.appendChild(td); }); tbody.appendChild(tr); });
+  table.appendChild(tbody); wrap.appendChild(table); return wrap;
+}
+function drawTables(){ tablesBox.innerHTML=''; tablesBox.appendChild(mkTable(tables.tDuration)); }
+const bonusSentences = [
+  { jp:"ならの 寺は 古い です。", en:"The temple in Nara is old." },
+  { jp:"春 と 夏 の 間に りょこうを しました。", en:"I traveled between spring and summer." },
+  { jp:"冬 の よるは さむい です。", en:"Winter nights are cold." },
+  { jp:"おおさかは ならに ちかい です。／ならは とおい です。", en:"Osaka is near Nara. / Nara is far." },
+  { jp:"りょこうは 3週間 でした。", en:"The trip was three weeks long." }
+];
+function drawBonus(){
+  bonusBox.innerHTML = '';
+  const wrap = document.createElement('div'); wrap.className = 'card';
+  bonusSentences.forEach(s=>{
+    const row = document.createElement('div'); row.style.margin = '8px 0';
+    const jp = document.createElement('div'); jp.className='jp'; jp.textContent = s.jp;
+    const en = document.createElement('div'); en.className='en'; en.textContent = s.en;
+    row.appendChild(jp); row.appendChild(en); wrap.appendChild(row);
+  });
+  bonusBox.appendChild(wrap);
+}
+drawGrammar(); drawTables(); drawBonus();
+
+/* Re-fit ghost on window resize (only if u21 is visible) */
+window.addEventListener('resize', ()=>{
+  const sec = document.getElementById('u21Learn');
+  if (sec && !sec.classList.contains('hidden')) {
+    const c = u21Deck[u21Index%u21Deck.length];
+    fitGhostToBox(c.char);
+  }
+});
+</script>
+</body>
+</html>
